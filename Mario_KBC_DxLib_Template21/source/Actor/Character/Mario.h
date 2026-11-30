@@ -13,12 +13,12 @@ enum eState
 class Mario : public Character
 {
 private:
-	Vector2 previousLocation;
-	DivSprite move_animation;
-	float animation_time;
-	int animation_num;
-	eState state;
-	int level;
+	Vector2 previousLocation;	//前回の位置情報
+	DivSprite move_animation;	//移動アニメーション
+	float animation_time;		//アニメーション時間
+	int animation_num;			//アニメーション番号
+	eState state;				//状態
+	int level;					//マリオのレベル（0:ちび、1:デカ、2:ファイア）
 	float walkAcceleration;		//歩き加速度
 	float dashAcceleration;		//ダッシュ加速度
 	float walkMaxSpeed;			//歩き最大速度
@@ -66,6 +66,7 @@ public:
 
 public:
 	void SetGround(bool ground);
+	Vector2 GetVelocity() const;
 	void SetVelocityY(float value);
 	void SetVelocityX(float value);
 	Vector2 GetPreviousLocation() const;
@@ -76,6 +77,7 @@ public:
 
 private:
 	void InputCheck(float delta_second);
+	void CheckBlockCollision();
 	void MoveAnimation(float delta_second);
 	void UpdateCollision();
 	void Tibi();
