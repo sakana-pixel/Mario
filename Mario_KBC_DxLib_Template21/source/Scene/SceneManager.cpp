@@ -6,7 +6,7 @@
 SceneManager::SceneManager()
 	: current_scene(nullptr)
 {
-	ChangeScene(eSceneType::eResult);
+	ChangeScene(eSceneType::eTitle);
 }
 
 SceneManager::~SceneManager()
