@@ -53,6 +53,7 @@ Kuribo::Kuribo()
 	, move_direction(-1)
 	, is_crushed(false)
 	, delete_timer(0.0f)
+	, is_blown_away(false)
 {
 }
 
@@ -98,6 +99,12 @@ void Kuribo::Update(float delta_second)
 			// 削除フラグがあればここで立てる（例: is_dead = true;）
 		}
 		return;
+	}
+	if (is_blown_away)
+	{
+		velocity.y += 1000.0f * delta_second; // 重力で落下
+		location += velocity * delta_second;
+		return; // 壁や床の当たり判定はスキップして画面外へ落とす
 	}
 
 	const float draw_chip_size = 768.0f / 14.0f;
@@ -195,10 +202,26 @@ void Kuribo::OnHitCollisionEnter(Actor* actor)
 
 void Kuribo::Crush()
 {
+	if (is_crushed) return;
+
 	is_crushed = true;
+	delete_timer = 0.0f; // 0.5秒間つぶれた画像を表示してから消す
 	velocity = Vector2(0.0f, 0.0f);
 	if (move_animation != nullptr)
 	{
 		image = (*move_animation)[2]; // 潰れ画像
 	}
+}
+
+void Kuribo::BlowAway(float shell_vx)
+{
+	if (is_crushed || is_blown_away) return;
+
+	is_blown_away = true;
+	if (move_animation != nullptr)
+	{
+		image = (*move_animation)[0];
+	}
+	velocity.x = (shell_vx >= 0.0f) ? 120.0f : -120.0f;
+	velocity.y = -350.0f;
 }

@@ -11,6 +11,7 @@ private:
 	int move_direction; // -1: ¶, 1: ‰E
 	bool is_crushed;    // “¥‚Ü‚ê‚½‚©
 	float delete_timer; // “¥‚Ü‚ê‚Ä‚©‚çÁ‚¦‚é‚Ü‚Å‚ÌŽžŠÔ
+	bool is_blown_away; // b—…‚È‚Ç‚Å‚Á”ò‚Î‚³‚ê‚½‚©
 
 public:
 	Kuribo();
@@ -22,6 +23,10 @@ public:
 	virtual void Finalize() override;
 	virtual eActorTag GetActorTag() const override;
 	virtual void OnHitCollisionEnter(Actor* actor) override;
+	void BlowAway(float shell_vx); // b—…‚É“–‚½‚Á‚½‚Æ‚«‚ÉŒÄ‚ÔŠÖ”
+	bool IsBlownAway() const { return is_blown_away; }
 
 	void Crush();
+	bool IsCrushed() const { return is_crushed; }
+	bool IsDead() const { return is_crushed && delete_timer >= 0.5f; }
 };

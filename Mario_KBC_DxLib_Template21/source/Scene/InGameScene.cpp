@@ -691,22 +691,136 @@ void InGameScene::PlayUpdate(float delta_second)
         }
     }
     CheckCollision();
+
+    // 潰れ終わったクリボー・穴に落ちた敵を削除
+    for (auto it = owned_actors.begin(); it != owned_actors.end(); )
+    {
+        Actor* actor = *it;
+        bool should_delete = false;
+
+        if (actor != nullptr && actor->GetActorTag() == eActorTag::eEnemy)
+        {
+            // 穴の下へ落ちたら削除
+            if (actor->GetLocation().y > 768.0f + 100.0f)
+            {
+                should_delete = true;
+            }
+            else
+            {
+                // 潰れてタイマーが0になったクリボーを削除
+                Kuribo* k = dynamic_cast<Kuribo*>(actor);
+                if (k != nullptr && k->IsDead())
+                {
+                    should_delete = true;
+                }
+            }
+        }
+
+        if (should_delete)
+        {
+            actor->Finalize();
+            delete actor;
+            it = owned_actors.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
 }
 
 void InGameScene::CheckCollision()
 {
     const float draw_chip_size = 768.0f / 14.0f;
-    const float hit_dist = draw_chip_size * 0.85f; // 敵同士がぶつかる横幅の距離
+
+    // ==========================================
+    // 1. マリオと敵の当たり判定（踏みつけ・ダメージ）
+    // ==========================================
+    if (player != nullptr)
+    {
+        float p_left, p_top, p_right, p_bottom;
+        player->GetCollisionRect(p_left, p_top, p_right, p_bottom);
+
+        // 1フレーム前のマリオの足元Y座標（上から降ってきたかの判定に使用）
+        float prev_bottom = player->GetPreviousLocation().y + (p_bottom - p_top) * 0.5f;
+        float vy = player->GetVelocity().y;
+
+        for (Actor* actor : owned_actors)
+        {
+            if (!actor || actor->GetActorTag() != eActorTag::eEnemy) continue;
+
+            Kuribo* kuribo = dynamic_cast<Kuribo*>(actor);
+            Nokonoko* nokonoko = dynamic_cast<Nokonoko*>(actor);
+
+            // すでに潰れて消滅待ちのクリボーは当たり判定をスキップ
+            if (kuribo != nullptr && kuribo->IsCrushed()) continue;
+
+            // 敵の当たり判定矩形（1マス分より少し内側にすると理不尽な接触が減る）
+            float half_w = draw_chip_size * 0.42f;
+            float half_h = (nokonoko != nullptr && nokonoko->GetState() == eNokonokoState::eWalk)
+                ? draw_chip_size * 0.6f
+                : draw_chip_size * 0.45f;
+
+            Vector2 e_pos = actor->GetLocation();
+            float e_left = e_pos.x - half_w;
+            float e_right = e_pos.x + half_w;
+            float e_top = e_pos.y - half_h;
+            float e_bottom = e_pos.y + half_h;
+
+            // 矩形同士の重なりチェック（AABB）
+            if (p_right > e_left && p_left < e_right && p_bottom > e_top && p_top < e_bottom)
+            {
+                // 落下中（vy > 0）かつ、前フレームの足元が敵の中心より上にあったら「踏みつけ」
+                bool is_stomp = (vy > 0.0f) && (prev_bottom <= e_pos.y);
+
+                if (is_stomp)
+                {
+                    if (kuribo != nullptr)
+                    {
+                        kuribo->Crush();
+                    }
+                    else if (nokonoko != nullptr)
+                    {
+                        nokonoko->OnStomped(player->GetLocation().x);
+                    }
+                    player->OnStompEnemy();
+                }
+                else
+                {
+                    // 横から当たった場合：静止中のノコノコ甲羅なら蹴り飛ばす
+                    if (nokonoko != nullptr && nokonoko->GetState() == eNokonokoState::eShellStop)
+                    {
+                        nokonoko->OnStomped(player->GetLocation().x);
+                    }
+                    else
+                    {
+                        player->OnDamage();
+                    }
+                }
+            }
+        }
+    }
+
+    // ==========================================
+    // 2. 敵同士の当たり判定（反転・滑走甲羅のなぎ倒し）
+    // ==========================================
+    const float hit_dist = draw_chip_size * 0.85f;
 
     for (size_t i = 0; i < owned_actors.size(); ++i)
     {
         Actor* a = owned_actors[i];
         if (!a || a->GetActorTag() != eActorTag::eEnemy) continue;
 
+        Kuribo* ka = dynamic_cast<Kuribo*>(a);
+        if (ka != nullptr && ka->IsCrushed()) continue;
+
         for (size_t j = i + 1; j < owned_actors.size(); ++j)
         {
             Actor* b = owned_actors[j];
             if (!b || b->GetActorTag() != eActorTag::eEnemy) continue;
+
+            Kuribo* kb = dynamic_cast<Kuribo*>(b);
+            if (kb != nullptr && kb->IsCrushed()) continue;
 
             Vector2 posA = a->GetLocation();
             Vector2 posB = b->GetLocation();
@@ -714,10 +828,26 @@ void InGameScene::CheckCollision()
             float dx = posB.x - posA.x;
             float dy = posB.y - posA.y;
 
-            // 横幅・縦幅ともに重なっていたら衝突
             if (std::abs(dx) < hit_dist && std::abs(dy) < draw_chip_size * 0.8f)
             {
-                // めり込みを左右に半分ずつ押し戻す（ブルブル振動防止）
+                Nokonoko* na = dynamic_cast<Nokonoko*>(a);
+                Nokonoko* nb = dynamic_cast<Nokonoko*>(b);
+                bool a_spin = (na != nullptr && na->GetState() == eNokonokoState::eShellSpin);
+                bool b_spin = (nb != nullptr && nb->GetState() == eNokonokoState::eShellSpin);
+
+                // 高速滑走中の甲羅が他の敵に当たったら相手を潰す（倒す）
+                if (a_spin && !b_spin)
+                {
+                    if (kb != nullptr) kb->Crush();
+                    continue;
+                }
+                if (b_spin && !a_spin)
+                {
+                    if (ka != nullptr) ka->Crush();
+                    continue;
+                }
+
+                // それ以外はこれまで通りお互いに押し戻して反転
                 float overlap = (hit_dist - std::abs(dx)) * 0.5f;
                 if (dx >= 0.0f)
                 {
@@ -732,7 +862,6 @@ void InGameScene::CheckCollision()
                 a->SetLocation(posA);
                 b->SetLocation(posB);
 
-                // お互いの衝突通知を呼んで反転させる
                 a->OnHitCollisionEnter(b);
                 b->OnHitCollisionEnter(a);
             }

@@ -34,4 +34,5 @@ public:
 	virtual void OnHitCollisionEnter(Actor* actor) override;
 
 	void OnStomped(float player_x);
+	eNokonokoState GetState() const { return state; }
 };
