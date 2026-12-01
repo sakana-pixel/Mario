@@ -135,6 +135,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="source\Actor\Actor.cpp" />
+    <ClCompile Include="source\Actor\Block.cpp" />
     <ClCompile Include="source\Actor\Character\Character.cpp" />
     <ClCompile Include="source\Actor\Character\Enemy\EnemyTestMain.cpp" />
     <ClCompile Include="source\Actor\Character\Enemy\kuribo-.cpp" />
@@ -158,6 +159,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="source\Actor\Actor.h" />
+    <ClInclude Include="source\Actor\Block.h" />
     <ClInclude Include="source\Actor\Character\Character.h" />
     <ClInclude Include="source\Actor\Character\Enemy\kuribo-.h" />
     <ClInclude Include="source\Actor\Character\Enemy\nokonoko.h" />

@@ -9,21 +9,30 @@
 /// </summary>
 enum class ePanelID : unsigned char
 {
-	eNone,
-	eWall,
+	eNone,//何もなし
+	eWall,//壁と床
 	eBranch,
 	eGate,
-	eBlock,
-	eHardBlock,
-	eHatena,
-	eDokan_a,
-	eDokan_b,
-	eDokan_c,
-	eDokan_d,
-	ePole,
-	eFlag,
-	eFort,
-	ePoleTop,
+	eBlock,//ブロック
+	eHardBlock,//固いブロック
+	eHatena,//ハテナブロック
+	eDokan_a,//土管　左上
+	eDokan_b,//土管　右上
+	eDokan_c,//土管　左下
+	eDokan_d,//土管　右下
+	ePole,//ゴールポール
+	eFlag,//ゴール旗
+	eFort,//お城
+	ePoleTop,//ゴールポールのてっぺん
+	eCoin,//コイン
+	eUnderWall,//地下の壁や床
+	eUnderBlock,//地下のブロック
+	eYokoDokan_up,//横向き土管入口・上
+	eYokoDokan_down,//横向き土管・下
+	eYokoDokan_fork_up,//横向き土管分かれ道・上
+	eYokoDokan_fork_down,//横向き土管分かれ道・下
+	ePipe_up,//横向き土管パイプ・上
+	ePipe_down,//横向き土管パイプ・下
 	
 };
 
@@ -63,6 +72,8 @@ private:
 public:
 	static StageData* Get();//インスタンス取得
 	static void Destroy();//インスタンス破棄
+
+	void Clear();//ステージデータの初期化
 
 public:
 	//ステージデータの取得
