@@ -225,3 +225,22 @@ void Kuribo::BlowAway(float shell_vx)
 	velocity.x = (shell_vx >= 0.0f) ? 120.0f : -120.0f;
 	velocity.y = -350.0f;
 }
+
+void Kuribo::Draw() const
+{
+	Draw(0.0f);
+}
+
+void Kuribo::Draw(float camera_x) const
+{
+	if (is_blown_away)
+	{
+		// 上下逆さま（3.141592f = 180度回転）で描画
+		DrawRotaGraphF(location.x - camera_x, location.y, scale, 3.14159265, image, TRUE);
+	}
+	else
+	{
+		// 通常時は親クラスの描画処理をそのまま使う
+		Character::Draw(camera_x);
+	}
+}

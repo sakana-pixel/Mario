@@ -752,8 +752,8 @@ void InGameScene::CheckCollision()
             Kuribo* kuribo = dynamic_cast<Kuribo*>(actor);
             Nokonoko* nokonoko = dynamic_cast<Nokonoko*>(actor);
 
-            // すでに潰れて消滅待ちのクリボーは当たり判定をスキップ
-            if (kuribo != nullptr && kuribo->IsCrushed()) continue;
+            // すでに潰れている、または吹っ飛び中のクリボーは当たり判定をスキップ
+            if (kuribo != nullptr && (kuribo->IsCrushed() || kuribo->IsBlownAway())) continue;
 
             // 敵の当たり判定矩形（1マス分より少し内側にすると理不尽な接触が減る）
             float half_w = draw_chip_size * 0.42f;
@@ -800,10 +800,9 @@ void InGameScene::CheckCollision()
             }
         }
     }
-
     // ==========================================
-    // 2. 敵同士の当たり判定（反転・滑走甲羅のなぎ倒し）
-    // ==========================================
+        // 2. 敵同士の当たり判定（反転・滑走甲羅のなぎ倒し）
+        // ==========================================
     const float hit_dist = draw_chip_size * 0.85f;
 
     for (size_t i = 0; i < owned_actors.size(); ++i)
@@ -812,7 +811,7 @@ void InGameScene::CheckCollision()
         if (!a || a->GetActorTag() != eActorTag::eEnemy) continue;
 
         Kuribo* ka = dynamic_cast<Kuribo*>(a);
-        if (ka != nullptr && ka->IsCrushed()) continue;
+        if (ka != nullptr && (ka->IsCrushed() || ka->IsBlownAway())) continue;
 
         for (size_t j = i + 1; j < owned_actors.size(); ++j)
         {
@@ -820,7 +819,7 @@ void InGameScene::CheckCollision()
             if (!b || b->GetActorTag() != eActorTag::eEnemy) continue;
 
             Kuribo* kb = dynamic_cast<Kuribo*>(b);
-            if (kb != nullptr && kb->IsCrushed()) continue;
+            if (kb != nullptr && (kb->IsCrushed() || kb->IsBlownAway())) continue;
 
             Vector2 posA = a->GetLocation();
             Vector2 posB = b->GetLocation();
@@ -835,15 +834,15 @@ void InGameScene::CheckCollision()
                 bool a_spin = (na != nullptr && na->GetState() == eNokonokoState::eShellSpin);
                 bool b_spin = (nb != nullptr && nb->GetState() == eNokonokoState::eShellSpin);
 
-                // 高速滑走中の甲羅が他の敵に当たったら相手を潰す（倒す）
+                // 高速滑走中の甲羅が他の敵に当たったら吹っ飛ばす
                 if (a_spin && !b_spin)
                 {
-                    if (kb != nullptr) kb->Crush();
+                    if (kb != nullptr) kb->BlowAway(dx >= 0.0f ? 1.0f : -1.0f);
                     continue;
                 }
                 if (b_spin && !a_spin)
                 {
-                    if (ka != nullptr) ka->Crush();
+                    if (ka != nullptr) ka->BlowAway(dx <= 0.0f ? 1.0f : -1.0f);
                     continue;
                 }
 
