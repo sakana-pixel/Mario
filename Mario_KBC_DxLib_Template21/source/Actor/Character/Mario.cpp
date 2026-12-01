@@ -113,9 +113,6 @@ void Mario::Update(float delta_second)
 	InputCheck(delta_second);
 	Jump(delta_second);
 
-	// ここで地面判定をリセット
-	is_Ground = false;
-
 	// 重力
 	velocity.y += gravity * delta_second;
 
@@ -135,6 +132,9 @@ void Mario::Update(float delta_second)
 	}
 
 	Movement(delta_second);
+
+	// ここで地面判定をリセット
+	is_Ground = false;
 
 	//ブロックとの当たり判定
 	CheckBlockCollision();
@@ -243,8 +243,7 @@ void Mario::InputCheck(float delta_second)
 	}
 
 	// ダッシュ判定
-	is_dash = flag != 0 &&
-		InputManager::GetButtonState(XINPUT_BUTTON_B) == eInputState::eHeld;
+	is_dash = flag != 0 && (InputManager::GetButtonState(XINPUT_BUTTON_B) == eInputState::eHeld || InputManager::GetKeyState(KEY_INPUT_D) == eInputState::eHeld);
 
 	// 歩き・ダッシュの設定
 	Dash(delta_second);
@@ -313,6 +312,8 @@ void Mario::InputCheck(float delta_second)
 }
 
 
+
+
 void Mario::CheckBlockCollision()
 {
 	const float draw_chip_size = 768.0f / 14.0f;
@@ -320,59 +321,127 @@ void Mario::CheckBlockCollision()
 	const float halfW = collisionWidth / 2.0f;
 	const float halfH = collisionHeight / 2.0f;
 
-	float left = location.x - halfW;
-	float right = location.x + halfW;
+	// 前回と現在の左右の位置
+	float previousLeft = previousLocation.x - halfW;
+	float previousRight = previousLocation.x + halfW;
+
+	float currentLeft = location.x - halfW;
+	float currentRight = location.x + halfW;
+
 	float top = location.y - halfH;
 	float bottom = location.y + halfH;
 
-	// 左右の壁との当たり判定
-	if (velocity.x < 0.0f)
+
+	// --------------------------------
+	// 横方向の当たり判定
+	// --------------------------------
+
+	// マリオの上下に重なるマスを調べる
+	int startY = static_cast<int>(
+		std::floor((top + 2.0f) / draw_chip_size));
+
+	int endY = static_cast<int>(
+		std::floor((bottom - 2.0f) / draw_chip_size));
+
+	// 右方向に移動した場合
+	if (velocity.x > 0.0f)
 	{
-		float checkTop = top + 2.0f;
-		float checkBottom = location.y;
+		int startX = static_cast<int>(
+			std::floor(previousRight / draw_chip_size));
 
-		if (CheckStageSolid(left, checkTop) ||
-			CheckStageSolid(left, checkBottom))
+		int endX = static_cast<int>(
+			std::floor(currentRight / draw_chip_size));
+
+		for (int gx = startX; gx <= endX; gx++)
 		{
-			int gx = static_cast<int>(left / draw_chip_size);
+			float blockLeft = gx * draw_chip_size;
 
-			location.x = (gx + 1) * draw_chip_size + halfW;
-			velocity.x = 0.0f;
+			for (int gy = startY; gy <= endY; gy++)
+			{
+				float blockCenterX =
+					blockLeft + draw_chip_size / 2.0f;
+
+				float blockCenterY =
+					gy * draw_chip_size + draw_chip_size / 2.0f;
+
+				if (CheckStageSolid(blockCenterX, blockCenterY))
+				{
+					if (previousRight <= blockLeft &&
+						currentRight >= blockLeft)
+					{
+						location.x = blockLeft - halfW;
+						velocity.x = 0.0f;
+						break;
+					}
+				}
+			}
+
+			if (velocity.x == 0.0f)
+			{
+				break;
+			}
 		}
 	}
-	else if (velocity.x > 0.0f)
+
+	// 左方向に移動した場合
+	else if (velocity.x < 0.0f)
 	{
-		float checkTop = top + 2.0f;
-		float checkBottom = location.y;
+		int startX = static_cast<int>(
+			std::floor(previousLeft / draw_chip_size));
 
-		if (CheckStageSolid(right, checkTop) ||
-			CheckStageSolid(right, checkBottom))
+		int endX = static_cast<int>(
+			std::floor(currentLeft / draw_chip_size));
+
+		for (int gx = startX; gx >= endX; gx--)
 		{
-			int gx = static_cast<int>(right / draw_chip_size);
+			float blockRight = (gx + 1) * draw_chip_size;
 
-			location.x = gx * draw_chip_size - halfW;
-			velocity.x = 0.0f;
+			for (int gy = startY; gy <= endY; gy++)
+			{
+				float blockCenterX =
+					gx * draw_chip_size + draw_chip_size / 2.0f;
+
+				float blockCenterY =
+					gy * draw_chip_size + draw_chip_size / 2.0f;
+
+				if (CheckStageSolid(blockCenterX, blockCenterY))
+				{
+					if (previousLeft >= blockRight &&
+						currentLeft <= blockRight)
+					{
+						location.x = blockRight + halfW;
+						velocity.x = 0.0f;
+						break;
+					}
+				}
+			}
+
+			if (velocity.x == 0.0f)
+			{
+				break;
+			}
 		}
 	}
 
+
+	// --------------------------------
 	// 床との当たり判定
-	left = location.x - halfW;
-	right = location.x + halfW;
+	// --------------------------------
 	top = location.y - halfH;
 	bottom = location.y + halfH;
 
-	// 床との当たり判定
 	if (velocity.y >= 0.0f)
 	{
 		float footLeft = location.x - halfW * 0.7f;
 		float footRight = location.x + halfW * 0.7f;
 
-		float footY = location.y + halfH;
+		float footY = bottom;
 
 		if (CheckStageSolid(footLeft, footY) ||
 			CheckStageSolid(footRight, footY))
 		{
-			int gy = static_cast<int>(footY / draw_chip_size);
+			int gy = static_cast<int>(
+				std::floor(footY / draw_chip_size));
 
 			float groundY = gy * draw_chip_size;
 
@@ -382,7 +451,10 @@ void Mario::CheckBlockCollision()
 		}
 	}
 
+	// --------------------------------
 	// 頭上のブロックとの当たり判定
+	// --------------------------------
+
 	else if (velocity.y < 0.0f)
 	{
 		float headLeft = location.x - halfW * 0.7f;
@@ -391,7 +463,8 @@ void Mario::CheckBlockCollision()
 		if (CheckStageSolid(headLeft, top) ||
 			CheckStageSolid(headRight, top))
 		{
-			int gy = static_cast<int>(top / draw_chip_size);
+			int gy = static_cast<int>(
+				std::floor(top / draw_chip_size));
 
 			location.y = (gy + 1) * draw_chip_size + halfH;
 
@@ -399,6 +472,7 @@ void Mario::CheckBlockCollision()
 		}
 	}
 }
+
 
 void Mario::MoveAnimation(float delta_second)
 {
