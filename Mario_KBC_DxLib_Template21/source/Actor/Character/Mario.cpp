@@ -1,7 +1,61 @@
+#define NOMINMAX
+#include <algorithm>
+#include <cmath>
+
 #include "Mario.h"
 #include "../../File/AssetContainer.h"
+#include "../../File/stageData.h"
 #include "../../Input/InputManager.h"
 #include <DxLib.h>
+
+//マリオが通れるパネルかどうかを判定する関数(trueなら通れない、falseなら通れる)
+static bool IsSolidPanel(ePanelID id)
+{
+	switch (id)
+	{
+	case ePanelID::eWall:
+	case ePanelID::eBranch:
+	case ePanelID::eGate:
+	case ePanelID::eBlock:
+	case ePanelID::eHardBlock:
+	case ePanelID::eHatena:
+	case ePanelID::eDokan_a:
+	case ePanelID::eDokan_b:
+	case ePanelID::eDokan_c:
+	case ePanelID::eDokan_d:
+	case ePanelID::eFort:
+		return true;
+
+	default:
+		return false;
+	}
+}
+
+//指定された座標に、当たり判定のあるパネルがあるかどうかを判定する関数(trueなら当たり判定あり、falseなら当たり判定なし)
+static bool CheckStageSolid(float wx, float wy)
+{
+	//マスの大きさ
+	const float draw_chip_size = 768.0f / 14.0f;
+	//座標をマス番号に変換
+	//wx, wyは調べたい座標、gx, gyはマス番号
+	int gx = static_cast<int>(wx / draw_chip_size);
+	int gy = static_cast<int>(wy / draw_chip_size);
+	//マップの範囲外なら当たり判定なし
+	if (gy < 0 || gy >= 14 || gx < 0)
+	{
+		return false;
+	}
+	//ステージ情報を取得
+	const auto& map = StageData::Get()->GetAll();
+	//配列の範囲を確認
+	if (gy >= static_cast<int>(map.size()) ||
+		gx >= static_cast<int>(map[gy].size()))
+	{
+		return false;
+	}
+	//ブロックの種類を確認
+	return IsSolidPanel(map[gy][gx]);
+}
 
 Mario::Mario()
 	: Character()
@@ -29,22 +83,23 @@ void Mario::Initialize()
 {
 	AssetContainer* container = AssetContainer::Get();
 	location = Vector2(155.0f, 626.0f);
+	previousLocation = location;
 	scale = 2.0f;
 	speed = 1.0f;
 	gravity = 1000.0f;
-	walkAcceleration = 100.0f;
-	dashAcceleration = 150.0f;
+	walkAcceleration = 500.0f;
+	dashAcceleration = 800.0f;
 	walkMaxSpeed = 150.0f;
 	dashMaxSpeed = 250.0f;
-	friction = 800.0f;
+	friction = 500.0f;
 	airFriction = 100.0f;
 	jump = 400.0f;
 	jumpBoost = 1500.0f;
 	jumpheldtime = 0.0f;
 	maxjumpheldtime = 0.3f;
 	radius = 10.0f;
-	collisionWidth = 24.0f;
-	collisionHeight = 32.0f;
+	collisionWidth = 48.0f;
+	collisionHeight = 64.0f;
 	flag = 0.0f;
 	star_mode = false;
 	image = move_animation[0];
@@ -52,17 +107,17 @@ void Mario::Initialize()
 
 void Mario::Update(float delta_second)
 {
+	// 前回の位置を保存
+	previousLocation = location;
+
 	InputCheck(delta_second);
 	Jump(delta_second);
-	
 
+	// ここで地面判定をリセット
+	is_Ground = false;
 
-
-	////重力
+	// 重力
 	velocity.y += gravity * delta_second;
-
-
-	
 
 	switch (state)
 	{
@@ -79,18 +134,14 @@ void Mario::Update(float delta_second)
 		break;
 	}
 
-
 	Movement(delta_second);
 
-	//仮地面
-	if (location.y >= 626.0f)
-	{
-		location.y = 626.0f;
-		velocity.y = 0.0f;
-		is_Ground = true;
-	}
+	//ブロックとの当たり判定
+	CheckBlockCollision();
 
+	//当たり判定の座標を更新
 	UpdateCollision();
+
 	MoveAnimation(delta_second);
 }
 
@@ -113,10 +164,6 @@ void Mario::OnHitCollisionEnter(Actor* actor)
 	{
 
 	}
-	else if (tag == eActorTag::eWall)
-	{
-
-	}
 }
 
 eActorTag Mario::GetActorTag() const
@@ -124,48 +171,95 @@ eActorTag Mario::GetActorTag() const
 	return eActorTag::ePlayer;
 }
 
-void Mario::InputCheck(float delta_second)
+//前フレームの位置を取得する関数
+Vector2 Mario::GetPreviousLocation() const
+{
+	return previousLocation;
+}
+
+//地面に接地しているかどうかを設定する関数
+void Mario::SetGround(bool ground)
+{
+	is_Ground = ground;
+}
+
+//現在の速度を取得する関数
+Vector2 Mario::GetVelocity() const
+{
+	return velocity;
+}
+
+//Y方向の速度を設定する関数
+void Mario::SetVelocityY(float value)
+{
+	velocity.y = value;
+}
+
+//X方向の速度を設定する関数
+void Mario::SetVelocityX(float value)
+{
+	velocity.x = value;
+}
+
+//当たり判定の四辺を取得
+void Mario::GetCollisionRect(float& left, float& top, float& right, float& bottom) const
+{
+	left = location.x - collisionWidth / 2.0f;
+	right = location.x + collisionWidth / 2.0f;
+	top = location.y - collisionHeight / 2.0f;
+	bottom = location.y + collisionHeight / 2.0f;
+}
+
+void Mario::OnStompEnemy()
+{
+	velocity.y = -250.0f;
+	is_Ground = false;
+}
+
+void Mario::OnDamage()
 {
 
-	if (InputManager::GetButtonState(XINPUT_BUTTON_DPAD_LEFT) == eInputState::eHeld || InputManager::GetKeyState(KEY_INPUT_LEFT) == eInputState::eHeld)
+}
+
+
+void Mario::InputCheck(float delta_second)
+{
+	// 左右の入力
+	if (InputManager::GetButtonState(XINPUT_BUTTON_DPAD_LEFT) == eInputState::eHeld ||
+		InputManager::GetKeyState(KEY_INPUT_LEFT) == eInputState::eHeld)
 	{
 		flag = -1;
 		direction = TRUE;
-		is_animation = true;
-		if (InputManager::GetButtonState(XINPUT_BUTTON_B) == eInputState::eHeld)
-		{
-			is_dash = true;
-		}
 	}
-	else if (InputManager::GetButtonState(XINPUT_BUTTON_DPAD_RIGHT) == eInputState::eHeld || InputManager::GetKeyState(KEY_INPUT_RIGHT) == eInputState::eHeld)
+	else if (InputManager::GetButtonState(XINPUT_BUTTON_DPAD_RIGHT) == eInputState::eHeld ||
+		InputManager::GetKeyState(KEY_INPUT_RIGHT) == eInputState::eHeld)
 	{
 		flag = 1;
 		direction = FALSE;
-		is_animation = true;
-		if (InputManager::GetButtonState(XINPUT_BUTTON_B) == eInputState::eHeld)
-		{
-			is_dash = true;
-		}
-		else
-		{
-			is_dash = false;
-		}
 	}
 	else
 	{
 		flag = 0;
 	}
 
+	// ダッシュ判定
+	is_dash = flag != 0 &&
+		InputManager::GetButtonState(XINPUT_BUTTON_B) == eInputState::eHeld;
+
+	// 歩き・ダッシュの設定
 	Dash(delta_second);
 
-	if (flag!= 0)
+	// 移動アニメーション
+	is_animation = (flag != 0);
+
+	// 加速
+	if (flag != 0)
 	{
 		velocity.x += flag * acceleration * delta_second;
 	}
 	else
 	{
-		is_animation = false;
-
+		// 地上と空中で摩擦を変更
 		float currentFriction;
 
 		if (is_Ground)
@@ -177,6 +271,7 @@ void Mario::InputCheck(float delta_second)
 			currentFriction = airFriction;
 		}
 
+		// 慣性による減速
 		if (velocity.x > 0.0f)
 		{
 			velocity.x -= currentFriction * delta_second;
@@ -197,29 +292,17 @@ void Mario::InputCheck(float delta_second)
 		}
 	}
 
-	if (!is_dash)
+	// 最高速度の制限
+	if (velocity.x > maxSpeed)
 	{
-		Dash(delta_second);
-		if (velocity.x > maxSpeed)
-		{
-			velocity.x -= friction * delta_second;
-
-			if (velocity.x < maxSpeed)
-			{
-				velocity.x = maxSpeed;
-			}
-		}
-		else if (velocity.x < -maxSpeed)
-		{
-			velocity.x += friction * delta_second;
-
-			if (velocity.x > -maxSpeed)
-			{
-				velocity.x = -maxSpeed;
-			}
-		}
+		velocity.x = maxSpeed;
+	}
+	else if (velocity.x < -maxSpeed)
+	{
+		velocity.x = -maxSpeed;
 	}
 
+	// ジャンプ入力
 	is_jumptrigger =
 		InputManager::GetButtonState(XINPUT_BUTTON_A) == eInputState::ePressed ||
 		InputManager::GetKeyState(KEY_INPUT_SPACE) == eInputState::ePressed;
@@ -227,6 +310,94 @@ void Mario::InputCheck(float delta_second)
 	is_jumpheld =
 		InputManager::GetButtonState(XINPUT_BUTTON_A) == eInputState::eHeld ||
 		InputManager::GetKeyState(KEY_INPUT_SPACE) == eInputState::eHeld;
+}
+
+
+void Mario::CheckBlockCollision()
+{
+	const float draw_chip_size = 768.0f / 14.0f;
+
+	const float halfW = collisionWidth / 2.0f;
+	const float halfH = collisionHeight / 2.0f;
+
+	float left = location.x - halfW;
+	float right = location.x + halfW;
+	float top = location.y - halfH;
+	float bottom = location.y + halfH;
+
+	// 左右の壁との当たり判定
+	if (velocity.x < 0.0f)
+	{
+		float checkTop = top + 2.0f;
+		float checkBottom = location.y;
+
+		if (CheckStageSolid(left, checkTop) ||
+			CheckStageSolid(left, checkBottom))
+		{
+			int gx = static_cast<int>(left / draw_chip_size);
+
+			location.x = (gx + 1) * draw_chip_size + halfW;
+			velocity.x = 0.0f;
+		}
+	}
+	else if (velocity.x > 0.0f)
+	{
+		float checkTop = top + 2.0f;
+		float checkBottom = location.y;
+
+		if (CheckStageSolid(right, checkTop) ||
+			CheckStageSolid(right, checkBottom))
+		{
+			int gx = static_cast<int>(right / draw_chip_size);
+
+			location.x = gx * draw_chip_size - halfW;
+			velocity.x = 0.0f;
+		}
+	}
+
+	// 床との当たり判定
+	left = location.x - halfW;
+	right = location.x + halfW;
+	top = location.y - halfH;
+	bottom = location.y + halfH;
+
+	// 床との当たり判定
+	if (velocity.y >= 0.0f)
+	{
+		float footLeft = location.x - halfW * 0.7f;
+		float footRight = location.x + halfW * 0.7f;
+
+		float footY = location.y + halfH;
+
+		if (CheckStageSolid(footLeft, footY) ||
+			CheckStageSolid(footRight, footY))
+		{
+			int gy = static_cast<int>(footY / draw_chip_size);
+
+			float groundY = gy * draw_chip_size;
+
+			location.y = groundY - halfH;
+			velocity.y = 0.0f;
+			is_Ground = true;
+		}
+	}
+
+	// 頭上のブロックとの当たり判定
+	else if (velocity.y < 0.0f)
+	{
+		float headLeft = location.x - halfW * 0.7f;
+		float headRight = location.x + halfW * 0.7f;
+
+		if (CheckStageSolid(headLeft, top) ||
+			CheckStageSolid(headRight, top))
+		{
+			int gy = static_cast<int>(top / draw_chip_size);
+
+			location.y = (gy + 1) * draw_chip_size + halfH;
+
+			velocity.y = 0.0f;
+		}
+	}
 }
 
 void Mario::MoveAnimation(float delta_second)
@@ -289,7 +460,7 @@ void Mario::Fire()
 
 void Mario::Jump(float delta_second)
 {
- 	if (is_jumptrigger && is_Ground)
+	if (is_jumptrigger && is_Ground)
 	{
 		velocity.y = -jump;
 		is_Ground = false;
