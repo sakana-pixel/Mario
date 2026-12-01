@@ -32,6 +32,7 @@ private:
 	int bgm;//BGM
 	int font_handle;//フォントハンドル
 	eGameState state;//ゲームの状態
+	bool is_underground;//地下ステージ判定
 
 	std::vector<std::vector<std::string>>bg_data;//背景データ
 
@@ -47,6 +48,15 @@ private:
 	int pole_top;//ゴールポールのてっぺん
 	int flag;//ゴール旗
 	int fort;//砦
+	int under_floor;//地下の床
+	int under_block;//地下のブロック
+	DivSprite* coin;//コイン
+	int yokodokan_up;//横向き土管入口・上
+	int yokodokan_down;//横向き土管入口・下
+	int yokodokan_fork_up;//横向き土管分かれ道・上
+	int yokodokan_fork_down;//横向き土管分かれ道・下
+	int yokodokan_pipe_up;//横向き土管パイプ・上
+	int yokodokan_pipe_down;//横向き土管パイプ・下
 
 	int cloud0, cloud1, cloud2, cloud3, cloud4, cloud5;//雲画像達
 	int ha0, ha1, ha2;//葉っぱ画像達
@@ -69,11 +79,12 @@ public:
 	virtual eSceneType GetNowSceneType() const override;
 
 private:
-	void LoadStageData();//ステージ読み込み
+	void LoadStageData(const std::string& csv_path);//ステージ読み込み
 	void LoadBackgroundData();//背景画像読み込み
 	void ChangeGameState(eGameState new_state);//ゲーム状態の変更
 	void PlayUpdate(float delta_second);//遊んでいる最中の更新処理
 	void CheckCollision();//当たり判定を行う
+	void ChangeStage();//地下ステージへの遷移
 
 public:
 	

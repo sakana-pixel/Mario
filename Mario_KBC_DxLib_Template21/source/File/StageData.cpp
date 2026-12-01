@@ -28,6 +28,12 @@ void StageData::Destroy()
 	}
 }
 
+void StageData::Clear()
+{
+	std::vector<ePanelID>init_data(250, ePanelID::eNone);
+	data = std::vector<std::vector<ePanelID>>(14, init_data);
+}
+
 const std::vector<std::vector<ePanelID>>& StageData::GetAll()
 {
 	return data;

@@ -37,6 +37,7 @@ InGameScene::InGameScene()
     , ha0(-1),ha1(-1),ha2(-1)
     , Mt0(-1),Mt1(-1),Mt2(-1),Mt3(-1),Mt4(-1),Mt5(-1)
     , sky(-1)
+    ,is_underground(false)
 {
 
 }
@@ -52,11 +53,19 @@ void InGameScene::Initialize()
     floor = AssetContainer::Get()->GetImages("Block/floor.png");
     block = AssetContainer::Get()->GetImages("Block/block.png");
     hard_block = AssetContainer::Get()->GetImages("Block/kai_block.png");
+    under_floor = AssetContainer::Get()->GetImages("Block/tika_floor.png");
+    under_block = AssetContainer::Get()->GetImages("Block/blackblock.png");
 
     dokan_lu = AssetContainer::Get()->GetImages("dokan_left_up.png");
     dokan_ru = AssetContainer::Get()->GetImages("dokan_right_up.png");
     dokan_ld = AssetContainer::Get()->GetImages("dokan_left_down.png");
     dokan_rd = AssetContainer::Get()->GetImages("dokan_right_down.png");
+    yokodokan_up = AssetContainer::Get()->GetImages("yokodokan_left_up.png");
+    yokodokan_down = AssetContainer::Get()->GetImages("yokodokan_left_down.png");
+    yokodokan_fork_up = AssetContainer::Get()->GetImages("yokodokan_right_up.png");
+    yokodokan_fork_down = AssetContainer::Get()->GetImages("yokodokan_right_down.png");
+    yokodokan_pipe_up = AssetContainer::Get()->GetImages("yokodokan_middle_up.png");
+    yokodokan_pipe_down = AssetContainer::Get()->GetImages("yokodokan_middle_down.png");
 
     pole = AssetContainer::Get()->GetImages("pole_down.png");
     pole_top = AssetContainer::Get()->GetImages("pole.png");
@@ -64,6 +73,7 @@ void InGameScene::Initialize()
     fort = AssetContainer::Get()->GetImages("siro1.png");
 
     hatena = new DivSprite("Block/hatena.png", 4, 1);
+    coin = new DivSprite("UI/uicoin_1.png", 4, 1);
 
     cloud0= AssetContainer::Get()->GetImages("cloud1.png");
     cloud1= AssetContainer::Get()->GetImages("cloud2.png");
@@ -87,8 +97,9 @@ void InGameScene::Initialize()
 
     //ステージデータの初期化とCSV読み込み
     StageData::Get();
+    is_underground = false;
     LoadBackgroundData();
-    LoadStageData();
+    LoadStageData("assets/data/mario_stage_2d_array.csv");
 
 	player = new Mario();
 	player->Initialize();
@@ -104,112 +115,117 @@ eSceneType InGameScene::Update(float delta_second)
 void InGameScene::Draw() const
 {
     const float draw_chip_size = 768.0f / 14.0f;
-    //全体を空画像で埋めつくす
-    if (sky != -1)
-    {
-        for (int y = 0;y<14;++y)
-        {
-            for (int x = 0;x<=static_cast<int>(1024.0f/draw_chip_size)+1;++x)
-            {
-                int x1 = static_cast<int>(x * draw_chip_size);
-                int y1 = static_cast<int>(y * draw_chip_size);
-                int x2 = static_cast<int>((x + 1) * draw_chip_size);
-                int y2 = static_cast<int>((y + 1) * draw_chip_size);
-                DrawExtendGraph(x1,y1,x2,y2, sky, TRUE);
-            }
-        }
-    }
     
-    //先に背景を描画する
-    for (size_t y = 0; y < bg_data.size(); ++y)
+    if (!is_underground)
     {
-        for (size_t x = 0; x < bg_data[y].size();++x)
+        //全体を空画像で埋めつくす
+        if (sky != -1)
         {
-            const std::string& cell = bg_data[y][x];
-            if (cell == "0" || cell.empty())
+            for (int y = 0;y < 14;++y)
             {
-                continue;
+                for (int x = 0;x <= static_cast<int>(1024.0f / draw_chip_size) + 1;++x)
+                {
+                    int x1 = static_cast<int>(x * draw_chip_size);
+                    int y1 = static_cast<int>(y * draw_chip_size);
+                    int x2 = static_cast<int>((x + 1) * draw_chip_size);
+                    int y2 = static_cast<int>((y + 1) * draw_chip_size);
+                    DrawExtendGraph(x1, y1, x2, y2, sky, TRUE);
+                }
             }
+        }
 
-            //背景描画の座標設定（camera_x を引く）
-            int x1 = static_cast<int>(x * draw_chip_size - camera_x);
-            int y1 = static_cast<int>(y * draw_chip_size);
-            int x2 = static_cast<int>((x + 1) * draw_chip_size - camera_x);
-            int y2 = static_cast<int>((y + 1) * draw_chip_size);
+        //先に背景を描画する
+        for (size_t y = 0; y < bg_data.size(); ++y)
+        {
+            for (size_t x = 0; x < bg_data[y].size();++x)
+            {
+                const std::string& cell = bg_data[y][x];
+                if (cell == "0" || cell.empty())
+                {
+                    continue;
+                }
 
-            // 画面外のタイルは描画をスキップ（処理負荷の軽減）
-            if (x2 < 0 || x1 > 1024) continue;
+                //背景描画の座標設定（camera_x を引く）
+                int x1 = static_cast<int>(x * draw_chip_size - camera_x);
+                int y1 = static_cast<int>(y * draw_chip_size);
+                int x2 = static_cast<int>((x + 1) * draw_chip_size - camera_x);
+                int y2 = static_cast<int>((y + 1) * draw_chip_size);
 
-            int handle = -1;
+                // 画面外のタイルは描画をスキップ（処理負荷の軽減）
+                if (x2 < 0 || x1 > 1024) continue;
 
-            if (cell == "z")
-            {
-                handle = cloud0;
-            }
-            else if (cell == "h")
-            {
-                handle = cloud1;
-            }
-            else if (cell == "i")
-            {
-                handle = cloud2;
-            }
-            else if (cell == "j")
-            {
-                handle = cloud3;
-            }
-            else if (cell == "k")
-            {
-                handle = cloud4;
-            }
-            else if (cell == "l")
-            {
-                handle = cloud5;
-            }
-            else if (cell == "x")
-            {
-                handle = ha1;
-            }
-            else if (cell == "a")
-            {
-                handle = ha0;
-            }
-            else if (cell == "b")
-            {
-                handle = ha2;
-            }
-            else if (cell == "y")
-            {
-                handle = Mt2;
-            }
-            else if (cell == "c")
-            {
-                handle = Mt0;
-            }
-            else if (cell == "d")
-            {
-                handle = Mt1;
-            }
-            else if (cell == "e")
-            {
-                handle = Mt5;
-            }
-            else if (cell == "f")
-            {
-                handle = Mt3;
-            }
-            else if (cell == "g")
-            {
-                handle = Mt4;
-            }
-           
+                int handle = -1;
 
-            if (handle != -1)
-            {
-                DrawExtendGraph(x1, y1, x2, y2, handle, TRUE);
+                if (cell == "z")
+                {
+                    handle = cloud0;
+                }
+                else if (cell == "h")
+                {
+                    handle = cloud1;
+                }
+                else if (cell == "i")
+                {
+                    handle = cloud2;
+                }
+                else if (cell == "j")
+                {
+                    handle = cloud3;
+                }
+                else if (cell == "k")
+                {
+                    handle = cloud4;
+                }
+                else if (cell == "l")
+                {
+                    handle = cloud5;
+                }
+                else if (cell == "x")
+                {
+                    handle = ha1;
+                }
+                else if (cell == "a")
+                {
+                    handle = ha0;
+                }
+                else if (cell == "b")
+                {
+                    handle = ha2;
+                }
+                else if (cell == "y")
+                {
+                    handle = Mt2;
+                }
+                else if (cell == "c")
+                {
+                    handle = Mt0;
+                }
+                else if (cell == "d")
+                {
+                    handle = Mt1;
+                }
+                else if (cell == "e")
+                {
+                    handle = Mt5;
+                }
+                else if (cell == "f")
+                {
+                    handle = Mt3;
+                }
+                else if (cell == "g")
+                {
+                    handle = Mt4;
+                }
+
+
+                if (handle != -1)
+                {
+                    DrawExtendGraph(x1, y1, x2, y2, handle, TRUE);
+                }
             }
         }
     }
+
     //ステージを描画する
     const auto& stage_map = StageData::Get()->GetAll();
     for (size_t y = 0;y < stage_map.size();++y)
@@ -289,6 +305,42 @@ void InGameScene::Draw() const
                 Stage_handle = pole_top;
                 break;
 
+            case ePanelID::eCoin:
+                Stage_handle = (*coin)[0];
+                break;
+
+            case ePanelID::eUnderWall:
+                Stage_handle = under_floor;
+                break;
+
+            case ePanelID::eUnderBlock:
+                Stage_handle = under_block;
+                break;
+
+            case ePanelID::eYokoDokan_up:
+                Stage_handle = yokodokan_up;
+                break;
+
+            case ePanelID::eYokoDokan_down:
+                Stage_handle = yokodokan_down;
+                break;
+
+            case ePanelID::eYokoDokan_fork_up:
+                Stage_handle = yokodokan_fork_up;
+                break;
+
+            case ePanelID::eYokoDokan_fork_down:
+                Stage_handle = yokodokan_fork_down;
+                break;
+
+            case ePanelID::ePipe_up:
+                Stage_handle = yokodokan_pipe_up;
+                break;
+
+            case ePanelID::ePipe_down:
+                Stage_handle = yokodokan_pipe_down;
+                break;
+
             default:
                 Stage_handle = floor;
                 break;
@@ -355,16 +407,27 @@ eSceneType InGameScene::GetNowSceneType() const
     return eSceneType::eInGame;
 }
 
-void InGameScene::LoadStageData()
+void InGameScene::LoadStageData(const std::string& csv_path)
 {
-    //ステージの読み込み
-    std::string stage1 = "assets/data/mario_stage_2d_array.csv";
-    std::string stage2 = "assets/data/mario_underground_2d_array.csv";
-    std::ifstream file(stage1);
+    std::ifstream file(csv_path);
     //何もなかったらやり直し
     if (!file.is_open())
     {
         return;
+    }
+
+    StageData::Get()->Clear();
+    for (auto it = owned_actors.begin();it != owned_actors.end();)
+    {
+        if (*it != player)
+        {
+            delete* it;
+            it = owned_actors.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
     }
 
     // LoadStageData() のループより前に描画チップサイズを定義
@@ -403,11 +466,11 @@ void InGameScene::LoadStageData()
                 {
                     StageData::Get()->SetPanelData(ePanelID::eWall, pos, 1, 1);
                 }
-                else if (cell == "2")
+                else if (cell == "2"||cell=="e")
                 {
                     StageData::Get()->SetPanelData(ePanelID::eHatena, pos, 1, 1);
                 }
-                else if (cell == "3")
+                else if (cell == "3"||cell=="i")
                 {
                     StageData::Get()->SetPanelData(ePanelID::eBlock, pos, 1, 1);
                 }
@@ -438,11 +501,11 @@ void InGameScene::LoadStageData()
                     owned_actors.push_back(new_enemy);
                 }
 
-                else if (cell == "a")
+                else if (cell == "a"||cell=="j")
                 {
                     StageData::Get()->SetPanelData(ePanelID::eDokan_a, pos, 1, 1);
                 }
-                else if (cell == "b")
+                else if (cell == "b"||cell=="k")
                 {
                     StageData::Get()->SetPanelData(ePanelID::eDokan_b, pos, 1, 1);
                 }
@@ -469,6 +532,42 @@ void InGameScene::LoadStageData()
                 else if (cell == "g")
                 {
                     StageData::Get()->SetPanelData(ePanelID::eFort, pos, 1, 1);
+                }
+                else if (cell == "l")
+                {
+                    StageData::Get()->SetPanelData(ePanelID::eUnderWall, pos, 1, 1);
+                }
+                else if (cell == "m")
+                {
+                    StageData::Get()->SetPanelData(ePanelID::eUnderBlock, pos, 1, 1);
+                }
+                else if (cell == "n")
+                {
+                    StageData::Get()->SetPanelData(ePanelID::eCoin, pos, 1, 1);
+                }
+                else if (cell == "o")
+                {
+                    StageData::Get()->SetPanelData(ePanelID::eYokoDokan_up, pos, 1, 1);
+                }
+                else if (cell == "p")
+                {
+                    StageData::Get()->SetPanelData(ePanelID::eYokoDokan_down, pos, 1, 1);
+                }
+                else if (cell == "q")
+                {
+                    StageData::Get()->SetPanelData(ePanelID::ePipe_up, pos, 1, 1);
+                }
+                else if (cell == "r")
+                {
+                    StageData::Get()->SetPanelData(ePanelID::ePipe_down, pos, 1, 1);
+                }
+                else if (cell == "s")
+                {
+                    StageData::Get()->SetPanelData(ePanelID::eYokoDokan_fork_up, pos, 1, 1);
+                }
+                else if (cell == "t")
+                {
+                    StageData::Get()->SetPanelData(ePanelID::eYokoDokan_fork_down, pos, 1, 1);
                 }
             }
             x++;
@@ -571,6 +670,26 @@ void InGameScene::PlayUpdate(float delta_second)
             player->SetLocation(pos);
         }
     }
+
+    //土管に入る判定
+    if (!is_underground && player != nullptr)
+    {
+        const float draw_chip_size = 768.0f / 14.0f;
+        Vector2 p_pos = player->GetLocation();
+
+        //プレイヤーの現在位置を取得
+        int grid_x = static_cast<int>(p_pos.x / draw_chip_size);
+
+        //地下行きの土管に乗っているか判定
+        bool on_target_pipe = (grid_x >= 57 && grid_x <= 58) && (p_pos.y < 10.0f * draw_chip_size);
+
+        //下キーを押したら地下ステージへ
+        if (on_target_pipe && (CheckHitKey(KEY_INPUT_DOWN)))
+        {
+            ChangeStage();
+            return;
+        }
+    }
     CheckCollision();
 }
 
@@ -619,4 +738,39 @@ void InGameScene::CheckCollision()
             }
         }
     }
+}
+
+void InGameScene::ChangeStage()
+{
+    if (is_underground == false)
+    {
+        is_underground = true;
+        camera_x = 0.0f;
+
+        //地下ステージCSV読み込み
+        LoadStageData("assets/data/mario_underground_2d_array.csv");
+
+        //プレイヤーを地下の開始位置へ
+        const float draw_chip_size = 768.0f / 14.0f;
+        if (player != nullptr)
+        {
+            player->SetLocation(Vector2(2.5f * draw_chip_size, 2.0f * draw_chip_size));
+        }
+    }
+    else if (is_underground == true)
+    {
+        is_underground = false;
+       // camera_x=0.0f
+
+        //地上ステージ読み込み
+        LoadStageData("assets/data/mario_stage_2d_array.csv");
+
+        //プレイヤーを地上の出口土管へ
+        const float draw_chip_size = 768.0f / 14.0f;
+        if (player != nullptr)
+        {
+            player->SetLocation(Vector2(57.5f * draw_chip_size, 9.0f * draw_chip_size));
+        }
+    }
+    
 }
