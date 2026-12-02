@@ -86,6 +86,8 @@ public:
 	void SetPanelData(ePanelID id, const Vector2& location, int mx, int my);
 	//位置情報から升目情報に変換
 	void ConvertToIndex(const Vector2& location, int& x, int& y) const;
+	//マス番号を指定してパネル情報を変更
+	void ChangePanel(int gx, int gy, ePanelID id);
 
 private:
 	void Load();//読み込み
