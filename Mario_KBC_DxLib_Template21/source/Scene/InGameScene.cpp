@@ -73,7 +73,7 @@ void InGameScene::Initialize()
     fort = AssetContainer::Get()->GetImages("siro1.png");
 
     hatena = new DivSprite("Block/hatena.png", 4, 1);
-    coin = new DivSprite("UI/uicoin_1.png", 4, 1);
+    coin = new DivSprite("Item/mukidasitika_coin.png", 4, 1);
 
     cloud0= AssetContainer::Get()->GetImages("cloud1.png");
     cloud1= AssetContainer::Get()->GetImages("cloud2.png");
