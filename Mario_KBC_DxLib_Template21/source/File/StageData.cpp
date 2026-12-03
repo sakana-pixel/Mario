@@ -118,6 +118,15 @@ void StageData::ConvertToIndex(const Vector2& location, int& x, int& y) const
 	y = static_cast<int>(v.y / CHIP_SIZE);
 }
 
+void StageData::ChangePanel(int gx, int gy, ePanelID id)
+{
+	if ((0 <= gy) && (gy < static_cast<int>(data.size())) &&
+		(0 <= gx) && (gx < static_cast<int>(data[gy].size())))
+	{
+		data[gy][gx] = id;
+	}
+}
+
 void StageData::Load()
 {
 	std::vector<ePanelID> init_data(250, ePanelID::eNone);

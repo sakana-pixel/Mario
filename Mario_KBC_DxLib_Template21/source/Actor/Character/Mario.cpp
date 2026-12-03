@@ -463,14 +463,30 @@ void Mario::CheckBlockCollision()
 		if (CheckStageSolid(headLeft, top) ||
 			CheckStageSolid(headRight, top))
 		{
-			int gy = static_cast<int>(
-				std::floor(top / draw_chip_size));
-
+			int gy = static_cast<int>(std::floor(top / draw_chip_size));
 			location.y = (gy + 1) * draw_chip_size + halfH;
-
 			velocity.y = 0.0f;
+
+			//当たったX座標のマス番号を特定
+			int HitGx = -1;
+			if (CheckStageSolid(headLeft, top))
+			{
+				HitGx = static_cast<int>(std::floor(headLeft / draw_chip_size));
+			}
+			else
+			{
+				HitGx = static_cast<int>(std::floor(headRight / draw_chip_size));
+			}
+
+			//ブロックを叩いたときの処理
+			HitBlock(HitGx,gy);
 		}
 	}
+}
+
+void Mario::HitBlock(int gx, int gy)
+{
+
 }
 
 

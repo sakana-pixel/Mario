@@ -78,6 +78,7 @@ public:
 private:
 	void InputCheck(float delta_second);
 	void CheckBlockCollision();
+	void HitBlock(int gx, int gy);
 	void MoveAnimation(float delta_second);
 	void UpdateCollision();
 	void Tibi();
