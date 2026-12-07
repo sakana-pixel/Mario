@@ -51,6 +51,9 @@ private:
 	bool is_dash;
 	bool animation_flag;
 
+	bool is_hit_hatena = false;							//ハテナブロックを叩いたか
+	Vector2 hatena_spawn_pos = Vector2(0.0f, 0.0f);		//アイテム・コインの出現座標
+
 public:
 	Mario();
 	virtual ~Mario();
@@ -74,6 +77,18 @@ public:
 	void GetCollisionRect(float& left, float& top, float& right, float& bottom) const;		// 当たり判定範囲を取得
 	void OnStompEnemy();		// 敵を踏んだとき
 	void OnDamage();			// 敵にぶつかったとき
+
+	// ハテナブロックを叩いたか確認し、出現座標を受け取る
+	bool ConsumeHatenaHit(Vector2& outPos)
+	{
+		if (is_hit_hatena)
+		{
+			is_hit_hatena = false;
+			outPos = hatena_spawn_pos;
+			return true;
+		}
+		return false;
+	}
 
 private:
 	void InputCheck(float delta_second);

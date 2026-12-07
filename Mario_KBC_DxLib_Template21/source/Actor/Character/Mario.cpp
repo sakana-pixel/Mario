@@ -1,8 +1,8 @@
 #define NOMINMAX
 #include <algorithm>
 #include <cmath>
-
 #include "Mario.h"
+
 #include "../../File/AssetContainer.h"
 #include "../../File/stageData.h"
 #include "../../Input/InputManager.h"
@@ -34,26 +34,29 @@ static bool IsSolidPanel(ePanelID id)
 //指定された座標に、当たり判定のあるパネルがあるかどうかを判定する関数(trueなら当たり判定あり、falseなら当たり判定なし)
 static bool CheckStageSolid(float wx, float wy)
 {
-	//マスの大きさ
+	// 1マスの描画サイズ（画面高さ768pxを14分割）
 	const float draw_chip_size = 768.0f / 14.0f;
-	//座標をマス番号に変換
-	//wx, wyは調べたい座標、gx, gyはマス番号
+
+	// ワールド座標をマップ配列のマス番号(インデックス)に変換
 	int gx = static_cast<int>(wx / draw_chip_size);
 	int gy = static_cast<int>(wy / draw_chip_size);
-	//マップの範囲外なら当たり判定なし
+
+	// マップの縦範囲外、または左端より外なら当たり判定なしとする
 	if (gy < 0 || gy >= 14 || gx < 0)
 	{
 		return false;
 	}
-	//ステージ情報を取得
+
+	// ステージの二次元配列データを取得
 	const auto& map = StageData::Get()->GetAll();
-	//配列の範囲を確認
-	if (gy >= static_cast<int>(map.size()) ||
-		gx >= static_cast<int>(map[gy].size()))
+
+	// 配列のインデックス範囲外アクセスを防止
+	if (gy >= static_cast<int>(map.size()) || gx >= static_cast<int>(map[gy].size()))
 	{
 		return false;
 	}
-	//ブロックの種類を確認
+
+	// 該当マスのパネルIDから当たり判定の有無を返す
 	return IsSolidPanel(map[gy][gx]);
 }
 
@@ -63,7 +66,7 @@ Mario::Mario()
 	, animation_num()
 	, state(tibi)
 	, level(0)
-	, move_animation("Mario/mario.png", 9, 1)
+	, move_animation("Mario/mario.png", 9, 1) // 9コマ×1行のスプライトシートを読み込み
 	, is_animation(false)
 	, is_Ground(true)
 	, is_jumptrigger(false)
@@ -82,24 +85,34 @@ Mario::~Mario()
 void Mario::Initialize()
 {
 	AssetContainer* container = AssetContainer::Get();
+
+	// 座標・描画スケール設定
 	location = Vector2(155.0f, 626.0f);
 	previousLocation = location;
 	scale = 2.0f;
+
+	// 移動・物理挙動パラメータ
 	speed = 1.0f;
-	gravity = 1000.0f;
-	walkAcceleration = 500.0f;
-	dashAcceleration = 800.0f;
-	walkMaxSpeed = 150.0f;
-	dashMaxSpeed = 250.0f;
-	friction = 500.0f;
-	airFriction = 100.0f;
-	jump = 400.0f;
-	jumpBoost = 1500.0f;
-	jumpheldtime = 0.0f;
-	maxjumpheldtime = 0.3f;
+	gravity = 1000.0f;          // 重力加速度
+	walkAcceleration = 500.0f;  // 通常歩き加速度
+	dashAcceleration = 800.0f;  // ダッシュ時加速度
+	walkMaxSpeed = 150.0f;      // 通常歩き最高速度
+	dashMaxSpeed = 250.0f;      // ダッシュ時最高速度
+	friction = 500.0f;          // 地上の摩擦（減速度）
+	airFriction = 100.0f;       // 空中の空気抵抗（減速度）
+
+	// ジャンプ関連パラメータ
+	jump = 400.0f;              // ジャンプ初速
+	jumpBoost = 1500.0f;        // 長押し時の追加上昇力
+	jumpheldtime = 0.0f;        // ジャンプボタン長押し経過時間
+	maxjumpheldtime = 0.3f;     // 長押し上昇が有効な最大時間
+
+	// 当たり判定サイズ設定
 	radius = 10.0f;
 	collisionWidth = 48.0f;
 	collisionHeight = 64.0f;
+
+	// 状態フラグ・初期画像設定
 	flag = 0.0f;
 	star_mode = false;
 	image = move_animation[0];
@@ -107,15 +120,19 @@ void Mario::Initialize()
 
 void Mario::Update(float delta_second)
 {
-	// 前回の位置を保存
+	// 移動前の位置を保存（壁めり込み判定などで使用）
 	previousLocation = location;
 
+	// ユーザー入力の取得と速度計算
 	InputCheck(delta_second);
+
+	// ジャンプ処理
 	Jump(delta_second);
 
-	// 重力
+	// 重力による落下速度の加算
 	velocity.y += gravity * delta_second;
 
+	// マリオの変身状態に応じた処理の分岐
 	switch (state)
 	{
 	case tibi:
@@ -131,17 +148,19 @@ void Mario::Update(float delta_second)
 		break;
 	}
 
+	// 速度を座標に反映（親クラスの移動処理）
 	Movement(delta_second);
 
-	// ここで地面判定をリセット
+	// ブロック判定前に接地フラグを一旦リセット（床に接していればCheckBlockCollision内でtrueに戻る）
 	is_Ground = false;
 
-	//ブロックとの当たり判定
+	// ステージブロックとの当たり判定・押し戻し処理
 	CheckBlockCollision();
 
-	//当たり判定の座標を更新
+	// 当たり判定矩形の座標を更新
 	UpdateCollision();
 
+	// 移動アニメーションの更新
 	MoveAnimation(delta_second);
 }
 
@@ -158,11 +177,11 @@ void Mario::OnHitCollisionEnter(Actor* actor)
 
 	if (tag == eActorTag::eEnemy)
 	{
-
+		// 敵に接触した際の処理
 	}
 	else if (tag == eActorTag::eItem_Mushroom)
 	{
-
+		// キノコを取得した際の処理
 	}
 }
 
@@ -482,11 +501,44 @@ void Mario::CheckBlockCollision()
 			HitBlock(HitGx,gy);
 		}
 	}
+
 }
 
 void Mario::HitBlock(int gx, int gy)
 {
+	const float draw_chip_size = 768.0f / 14.0f;
 
+	// ステージデータを取得
+	const auto& map = StageData::Get()->GetAll();
+
+	// 配列の範囲内か安全確認
+	if (gy < 0 || gy >= static_cast<int>(map.size()) ||
+		gx < 0 || gx >= static_cast<int>(map[gy].size()))
+	{
+		return;
+	}
+
+	// ハテナブロックを叩いた場合
+	if (map[gy][gx] == ePanelID::eHatena)
+	{
+		// 1. 叩き済みブロック（eHardBlock）へ変更する
+		// StageData側の座標計算式 (location - STAGE_OFFSET) / CHIP_SIZE に合わせた座標を作る
+		Vector2 stagePos(
+			gx * StageData::CHIP_SIZE + StageData::STAGE_OFFSET.x + 1.0f,
+			gy * StageData::CHIP_SIZE + StageData::STAGE_OFFSET.y + 1.0f
+		);
+		StageData::Get()->SetPanelData(ePanelID::eHardBlock, stagePos, 1, 1);
+
+		// 2. まだこのフレームでハテナブロック判定を処理していなければ記録する
+		if (!is_hit_hatena)
+		{
+			// コインの出現座標（描画サイズ40pxに合わせてブロックの中央に配置）を記録
+			hatena_spawn_pos.x = gx * draw_chip_size + (draw_chip_size - 40.0f) / 2.0f;
+			hatena_spawn_pos.y = gy * draw_chip_size;
+			is_hit_hatena = true;
+		}
+	}
+	// 今後ここに `else if (map[gy][gx] == ePanelID::eBlock)` などを追加してレンガ破壊などを実装できます
 }
 
 

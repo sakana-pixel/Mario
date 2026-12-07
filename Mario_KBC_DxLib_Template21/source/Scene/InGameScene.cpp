@@ -10,7 +10,7 @@
 #include"../Actor/Item/FireFlower.h"
 #include"../Actor/Item/Mushroom.h"
 #include"../Actor/Item/SuperStar.h"
-//#include"../Actor/Item/Coin.h"
+#include"../Actor/Item/Coin.h"
 
 #include <DxLib.h>
 #include <fstream>
@@ -181,19 +181,19 @@ eSceneType InGameScene::Update(float delta_second)
     }
 
     Vector2 coinPos;
-    //if (player != nullptr && player->ConsumeHatenaHit(coinPos))
-    //{
-    //    // 1. コインを生成してシーンの管理リスト（owned_actors）に追加
-    //    Coin* spawnCoin = new Coin();S
-    //    spawnCoin->Initialize();
-    //    spawnCoin->SpawnFromBlock(coinPos.x, coinPos.y);
-    //    owned_actors.push_back(spawnCoin);
+    if (player != nullptr && player->ConsumeHatenaHit(coinPos))
+    {
+        // 1. コインを生成してシーンの管理リスト（owned_actors）に追加
+        Coin* spawnCoin = new Coin();
+        spawnCoin->Initialize();
+        spawnCoin->SpawnFromBlock(coinPos.x, coinPos.y);
+        owned_actors.push_back(spawnCoin);
 
-    //    // 2. コイン枚数・スコアの加算（100枚で1UPなどの処理があればここに追加）
-    //    coin_count++;
-    //    score += 200;
-    //    PlaySoundMem(coin_se_handle, DX_PLAYTYPE_BACK);
-    //}
+        // 2. コイン枚数・スコアの加算（100枚で1UPなどの処理があればここに追加）
+        coin_count++;
+        score += 200;
+        PlaySoundMem(coin_se_handle, DX_PLAYTYPE_BACK);
+    }
 
 
 
@@ -397,7 +397,7 @@ void InGameScene::Draw() const
                 break;
 
             case ePanelID::eHatena:
-                Stage_handle = (*hatena)[0];
+                Stage_handle = (*hatena)[animation_num];
                 break;
 
             case ePanelID::eHardBlock:
@@ -433,7 +433,7 @@ void InGameScene::Draw() const
                 break;
 
             case ePanelID::eCoin:
-                Stage_handle = (*coin)[0];
+                Stage_handle = (*coin)[animation_num];
                 break;
 
             case ePanelID::eUnderWall:
@@ -807,7 +807,8 @@ void InGameScene::PlayUpdate(float delta_second)
 {
     const float screen_width = 1024.0f;
 
-
+    animation_time += delta_second;
+    Animation();
 
     //アクタの更新
     for (auto actor : owned_actors)

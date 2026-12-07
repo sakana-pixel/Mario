@@ -9,18 +9,18 @@ class ResultScene : public SceneBase
 {
 private:
 
-    // UI用スプライト
-    Sprite* world_image;
-    Sprite* time_image;
+    // 背景・マリオ・キノコ
+    DivSprite* marioSprite;
 
+    // UI画像アセット
+    Sprite* nameMarioSprite;
+    Sprite* worldSprite;
+    Sprite* timeSprite;
+    DivSprite* coinSprite; // uicoin.png (4分割)
 
-    // 分割スプライト
-    DivSprite* mario_image;
-    DivSprite* mario_stock;
-    DivSprite* mario_name;
-    DivSprite* stage_number;
-    DivSprite* score_image;
-    DivSprite* coin_image;
+    // 文字フォントスプライト
+    DivSprite* fontAlphaSprite;
+    DivSprite* fontNumSprite;
 
 
     // === メンバ変数 ===
@@ -28,8 +28,11 @@ private:
     int coin_count;
     int score;
     int font_handle;   ///< フォント描画用のハンドル
+    float time;
     float blink_time;  ///< 点滅エフェクトの経過時間カウント
     bool is_blink;     ///< 現在文字を表示する（点滅のON/OFF）フラグ
+    void DrawStringCustom(int x, int y, const char* str, double scale = 2.0, int charWidth = 32) const;
+
 
 public:
     // === コンストラクタ / デストラクタ ===
@@ -39,15 +42,15 @@ public:
 public:
     // === シーン制御オーバーライド関数 ===
 
-        virtual void Initialize() override;
+    virtual void Initialize() override;
 
-        virtual eSceneType Update(float delta_second) override;
-        virtual void Draw() const override;
+    virtual eSceneType Update(float delta_second) override;
+    virtual void Draw() const override;
 
-        virtual void Finalize() override;
+    virtual void Finalize() override;
 
 public:
     // === 情報取得関数 ===
 
-        virtual eSceneType GetNowSceneType() const override;
+    virtual eSceneType GetNowSceneType() const override;
 };
