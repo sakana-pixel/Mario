@@ -10,16 +10,19 @@
 #include"../Actor/Item/FireFlower.h"
 #include"../Actor/Item/Mushroom.h"
 #include"../Actor/Item/SuperStar.h"
+//#include"../Actor/Item/Coin.h"
 
 #include <DxLib.h>
 #include <fstream>
 #include <sstream>
+#include <cstring> // strlen 用
+#include <cstdio>  // sprintf_s 用
 
 InGameScene::InGameScene()
     :SceneBase()
-    ,player(nullptr)
-    ,enemy(nullptr)
-    ,font_handle(NULL)
+    , player(nullptr)
+    , enemy(nullptr)
+    , font_handle(NULL)
     , camera_x(0.0f)
     , floor(-1)
     , hatena(nullptr)
@@ -33,13 +36,30 @@ InGameScene::InGameScene()
     , pole_top(-1)
     , flag(-1)
     , fort(-1)
-    , cloud0(-1),cloud1(-1),cloud2(-1),cloud3(-1),cloud4(-1),cloud5(-1)
-    , ha0(-1),ha1(-1),ha2(-1)
-    , Mt0(-1),Mt1(-1),Mt2(-1),Mt3(-1),Mt4(-1),Mt5(-1)
+    , cloud0(-1), cloud1(-1), cloud2(-1), cloud3(-1), cloud4(-1), cloud5(-1)
+    , ha0(-1), ha1(-1), ha2(-1)
+    , Mt0(-1), Mt1(-1), Mt2(-1), Mt3(-1), Mt4(-1), Mt5(-1)
     , sky(-1)
-    ,is_underground(false)
-    ,animation_time(0)
-    ,animation_num(0)
+    , is_underground(false)
+    , animation_time(0)
+    , animation_num(0)
+    , nameMarioSprite(nullptr)
+    , worldSprite(nullptr)
+    , timeSprite(nullptr)
+    , coinSprite(nullptr)
+    , fontAlphaSprite(nullptr)
+    , fontNumSprite(nullptr)
+    , disp_timer(0.0f)
+    , is_disp(true)
+    , coinAnimFrame(0)
+    , coinCurrentFrame(0)
+    , num(nullptr)
+    , score(0)
+    , coin_count(0)
+    , stock(3)
+    , time_limit(401.0f)// 制限時間の初期値（400秒などステージに合わせて設定）
+    , is_time_up(false)
+    , coin_se_handle(-1)
 {
 
 }
@@ -75,27 +95,40 @@ void InGameScene::Initialize()
     fort = AssetContainer::Get()->GetImages("siro1.png");
 
     hatena = new DivSprite("Block/hatena.png", 4, 1);
+    //coin = new DivSprite("UI/uicoin_1.png", 4, 1);
     coin = new DivSprite("Item/mukidasitika_coin.png", 4, 1);
 
-    cloud0= AssetContainer::Get()->GetImages("cloud1.png");
-    cloud1= AssetContainer::Get()->GetImages("cloud2.png");
-    cloud2= AssetContainer::Get()->GetImages("cloud3.png");
-    cloud3= AssetContainer::Get()->GetImages("cloud4.png");
-    cloud4= AssetContainer::Get()->GetImages("cloud5.png");
-    cloud5= AssetContainer::Get()->GetImages("cloud6.png");
+    cloud0 = AssetContainer::Get()->GetImages("cloud1.png");
+    cloud1 = AssetContainer::Get()->GetImages("cloud2.png");
+    cloud2 = AssetContainer::Get()->GetImages("cloud3.png");
+    cloud3 = AssetContainer::Get()->GetImages("cloud4.png");
+    cloud4 = AssetContainer::Get()->GetImages("cloud5.png");
+    cloud5 = AssetContainer::Get()->GetImages("cloud6.png");
 
-    ha0= AssetContainer::Get()->GetImages("ha0.png");
-    ha1= AssetContainer::Get()->GetImages("ha1.png");
-    ha2= AssetContainer::Get()->GetImages("ha2.png");
+    ha0 = AssetContainer::Get()->GetImages("ha0.png");
+    ha1 = AssetContainer::Get()->GetImages("ha1.png");
+    ha2 = AssetContainer::Get()->GetImages("ha2.png");
 
-    Mt0= AssetContainer::Get()->GetImages("mountain_left.png");
-    Mt1= AssetContainer::Get()->GetImages("mountain_right.png");
-    Mt2= AssetContainer::Get()->GetImages("mountain_surface.png");
-    Mt3= AssetContainer::Get()->GetImages("mountain_surface1.png");
-    Mt4= AssetContainer::Get()->GetImages("mountain_surface2.png");
-    Mt5= AssetContainer::Get()->GetImages("mountain_up.png");
+    Mt0 = AssetContainer::Get()->GetImages("mountain_left.png");
+    Mt1 = AssetContainer::Get()->GetImages("mountain_right.png");
+    Mt2 = AssetContainer::Get()->GetImages("mountain_surface.png");
+    Mt3 = AssetContainer::Get()->GetImages("mountain_surface1.png");
+    Mt4 = AssetContainer::Get()->GetImages("mountain_surface2.png");
+    Mt5 = AssetContainer::Get()->GetImages("mountain_up.png");
 
-    sky= AssetContainer::Get()->GetImages("sora.png");
+    sky = AssetContainer::Get()->GetImages("sora.png");
+
+    // UIアセット（AssetContainer経由で "assets/Images/" + "UI/..."）
+    nameMarioSprite = new Sprite("UI/name_mario.png");
+    worldSprite = new Sprite("UI/world.png");
+    timeSprite = new Sprite("UI/time.png");
+    topSprite = new Sprite("UI/top.png");
+    coinSprite = new DivSprite("UI/uicoin.png", 4, 1);
+
+    // フォント
+    fontAlphaSprite = new DivSprite("UI/string.png", 26, 1);
+    fontNumSprite = new DivSprite("UI/num.png", 15, 1);
+    num = new DivSprite("UI/num.png", 15, 1);
 
     //ステージデータの初期化とCSV読み込み
     StageData::Get();
@@ -103,29 +136,121 @@ void InGameScene::Initialize()
     LoadBackgroundData();
     LoadStageData("assets/data/mario_stage_2d_array.csv");
 
-	player = new Mario();
-	player->Initialize();
+    player = new Mario();
+    player->Initialize();
     owned_actors.push_back(player);
+
+    stock = 3;
+
+    // 効果音の読み込み（例：assets/Sounds/coin.wav など）
+    coin_se_handle = LoadSoundMem("assets/Sounds/SE_CoinPickUp.wav");
+
 }
 
 eSceneType InGameScene::Update(float delta_second)
 {
     PlayUpdate(delta_second);
-    return eSceneType::eInGame;
+
+    // コインのパラパラアニメーション更新
+    coinAnimFrame++;
+    if (coinAnimFrame >= 12) // 回転スピード調整
+    {
+        coinAnimFrame = 0;
+        coinCurrentFrame = (coinCurrentFrame + 1) % 4;
+    }
+
+    // 決定操作（キーボードのSPACE、またはコントローラーのSTARTボタン）を検知
+    if (InputManager::GetKeyState(KEY_INPUT_P) == eInputState::ePressed ||
+        InputManager::GetButtonState(XINPUT_BUTTON_START) == eInputState::ePressed)
+    {
+        // タイトル画面へ遷移
+        return eSceneType::eResult;
+    }
+
+    time_limit -= delta_second * 0.75;
+
+    if (time_limit <= 0.0f)
+    {
+        time_limit = 0.0f;
+        is_time_up = true;
+        return eSceneType::eResult;
+    }
+    if (stock == 0)
+    {
+        return eSceneType::eResult;
+    }
+
+    Vector2 coinPos;
+    //if (player != nullptr && player->ConsumeHatenaHit(coinPos))
+    //{
+    //    // 1. コインを生成してシーンの管理リスト（owned_actors）に追加
+    //    Coin* spawnCoin = new Coin();S
+    //    spawnCoin->Initialize();
+    //    spawnCoin->SpawnFromBlock(coinPos.x, coinPos.y);
+    //    owned_actors.push_back(spawnCoin);
+
+    //    // 2. コイン枚数・スコアの加算（100枚で1UPなどの処理があればここに追加）
+    //    coin_count++;
+    //    score += 200;
+    //    PlaySoundMem(coin_se_handle, DX_PLAYTYPE_BACK);
+    //}
+
+
+
+
+    // イベントがなければ現在のシーン（インゲーム）を維持
+    return GetNowSceneType();
+}
+
+
+void InGameScene::DrawStringCustom(int x, int y, const char* str, double scale, int charWidth) const
+{
+    if (!fontAlphaSprite || !fontNumSprite) return;
+
+    int len = (int)strlen(str);
+
+    for (int i = 0; i < len; i++)
+    {
+        char c = str[i];
+        int drawX = x + (i * charWidth);
+        int handle = -1;
+
+        if (c >= 'A' && c <= 'Z')
+        {
+            handle = (*fontAlphaSprite)[c - 'A'];
+        }
+        else if (c >= 'a' && c <= 'z')
+        {
+            handle = (*fontAlphaSprite)[c - 'a'];
+        }
+        else if (c >= '0' && c <= '9')
+        {
+            handle = (*fontNumSprite)[c - '0'];
+        }
+        else if (c == '-') handle = (*fontNumSprite)[10];
+        else if (c == 'x') handle = (*fontNumSprite)[11];
+        else if (c == '!') handle = (*fontNumSprite)[12];
+        else if (c == '.') handle = (*fontNumSprite)[14];
+
+        if (handle != -1)
+        {
+            DrawRotaGraph(drawX, y, scale, 0.0, handle, TRUE);
+        }
+    }
 }
 
 void InGameScene::Draw() const
 {
     const float draw_chip_size = 768.0f / 14.0f;
-    
+
     if (!is_underground)
     {
         //全体を空画像で埋めつくす
         if (sky != -1)
         {
-            for (int y = 0;y < 14;++y)
+            for (int y = 0; y < 14; ++y)
             {
-                for (int x = 0;x <= static_cast<int>(1024.0f / draw_chip_size) + 1;++x)
+                for (int x = 0; x <= static_cast<int>(1024.0f / draw_chip_size) + 1; ++x)
                 {
                     int x1 = static_cast<int>(x * draw_chip_size);
                     int y1 = static_cast<int>(y * draw_chip_size);
@@ -139,7 +264,7 @@ void InGameScene::Draw() const
         //先に背景を描画する
         for (size_t y = 0; y < bg_data.size(); ++y)
         {
-            for (size_t x = 0; x < bg_data[y].size();++x)
+            for (size_t x = 0; x < bg_data[y].size(); ++x)
             {
                 const std::string& cell = bg_data[y][x];
                 if (cell == "0" || cell.empty())
@@ -230,12 +355,12 @@ void InGameScene::Draw() const
 
     //ステージを描画する
     const auto& stage_map = StageData::Get()->GetAll();
-    for (size_t y = 0;y < stage_map.size();++y)
+    for (size_t y = 0; y < stage_map.size(); ++y)
     {
-        for (size_t x = 0;x < stage_map[y].size();++x)
+        for (size_t x = 0; x < stage_map[y].size(); ++x)
         {
             ePanelID id = stage_map[y][x];
-            if (id == ePanelID::eNone||id==ePanelID::eFlag)
+            if (id == ePanelID::eNone || id == ePanelID::eFlag)
             {
                 continue;
             }
@@ -253,7 +378,7 @@ void InGameScene::Draw() const
                 x2 = static_cast<int>((x + fort_scale) * draw_chip_size - camera_x);
                 y2 = static_cast<int>((y + fort_scale) * draw_chip_size);
             }
-            
+
 
             // 画面外のタイルは描画をスキップ
             if (x2 < 0 || x1 > 1024) continue;
@@ -270,9 +395,9 @@ void InGameScene::Draw() const
             case ePanelID::eBlock:
                 Stage_handle = block;
                 break;
-            
+
             case ePanelID::eHatena:
-                Stage_handle = (*hatena)[animation_num];
+                Stage_handle = (*hatena)[0];
                 break;
 
             case ePanelID::eHardBlock:
@@ -308,7 +433,7 @@ void InGameScene::Draw() const
                 break;
 
             case ePanelID::eCoin:
-                Stage_handle = (*coin)[animation_num];
+                Stage_handle = (*coin)[0];
                 break;
 
             case ePanelID::eUnderWall:
@@ -352,13 +477,13 @@ void InGameScene::Draw() const
             {
                 DrawExtendGraph(x1, y1, x2, y2, Stage_handle, TRUE);
             }
-            
+
         }
     }
 
-    for (size_t y = 0;y < stage_map.size();++y)
+    for (size_t y = 0; y < stage_map.size(); ++y)
     {
-        for (size_t x = 0;x < stage_map[y].size();++x)
+        for (size_t x = 0; x < stage_map[y].size(); ++x)
         {
             if (stage_map[y][x] == ePanelID::eFlag && flag != -1)
             {
@@ -386,6 +511,51 @@ void InGameScene::Draw() const
             actor->Draw(camera_x);
         }
     }
+
+    // MARIO & スコア (X: 200 -> 250, Y: 60/95 -> 30/60)
+    if (nameMarioSprite && nameMarioSprite->GetHandle() != -1)
+    {
+        DrawRotaGraph(150, 30, 1.8, 0.0, nameMarioSprite->GetHandle(), TRUE);
+    }
+    //DrawStringCustom(93, 60, "000000");
+
+    // アニメーションコイン & コイン枚数 (X: 420/450 -> 420/450, Y: 95 -> 60)
+    if (coinSprite && coinSprite->GetSize() > 0)
+    {
+        DrawRotaGraph(380, 60, 1.8, 0.0, (*coinSprite)[coinCurrentFrame], TRUE);
+    }
+
+    // WORLD & ステージ (X: 650 -> 610, Y: 60/95 -> 30/60)
+    if (worldSprite && worldSprite->GetHandle() != -1)
+    {
+        DrawRotaGraph(650, 30, 1.8, 0.0, worldSprite->GetHandle(), TRUE);
+    }
+    //DrawStringCustom(615, 60, "1-1");
+
+    // TIME (X: 850 -> 760, Y: 60 -> 30)
+    if (timeSprite && timeSprite->GetHandle() != -1)
+    {
+        DrawRotaGraph(850, 30, 1.8, 0.0, timeSprite->GetHandle(), TRUE);
+    }
+
+    char buf[32];
+
+    int display_time = (int)time_limit; // 整数に変換
+    sprintf_s(buf, "%03d", display_time); // 3桁ゼロ埋め文字列にする（例: 400 → "400"、5 → "005"）
+    DrawStringCustom(930, 30, buf, 2.0);  // まとめて1回で描画！
+
+    // ① コイン枚数（デフォルトの scale = 2.0, charWidth = 32 なので3引数でOK！）
+    sprintf_s(buf, "x%02d", coin_count);
+    DrawStringCustom(410, 65, buf);
+
+    // ② スコア（拡大率だけ 1.93 に指定、間隔はデフォルトの 32）
+    sprintf_s(buf, "%06d", score);
+    DrawStringCustom(92, 59, buf, 1.93);
+
+    // ③ ワールド表記（間隔だけ 40 に指定）
+    DrawStringCustom(615, 60, "1-1", 2.0);
+
+
 }
 
 void InGameScene::Finalize()
@@ -401,6 +571,12 @@ void InGameScene::Finalize()
     {
         delete hatena;
         hatena = nullptr;
+    }
+
+    if (coin_se_handle != -1)
+    {
+        DeleteSoundMem(coin_se_handle);
+        coin_se_handle = -1;
     }
 
     if (coin)
@@ -425,7 +601,7 @@ void InGameScene::LoadStageData(const std::string& csv_path)
     }
 
     StageData::Get()->Clear();
-    for (auto it = owned_actors.begin();it != owned_actors.end();)
+    for (auto it = owned_actors.begin(); it != owned_actors.end();)
     {
         if (*it != player)
         {
@@ -474,11 +650,11 @@ void InGameScene::LoadStageData(const std::string& csv_path)
                 {
                     StageData::Get()->SetPanelData(ePanelID::eWall, pos, 1, 1);
                 }
-                else if (cell == "2"||cell=="e")
+                else if (cell == "2" || cell == "e")
                 {
                     StageData::Get()->SetPanelData(ePanelID::eHatena, pos, 1, 1);
                 }
-                else if (cell == "3"||cell=="i")
+                else if (cell == "3" || cell == "i")
                 {
                     StageData::Get()->SetPanelData(ePanelID::eBlock, pos, 1, 1);
                 }
@@ -509,11 +685,11 @@ void InGameScene::LoadStageData(const std::string& csv_path)
                     owned_actors.push_back(new_enemy);
                 }
 
-                else if (cell == "a"||cell=="j")
+                else if (cell == "a" || cell == "j")
                 {
                     StageData::Get()->SetPanelData(ePanelID::eDokan_a, pos, 1, 1);
                 }
-                else if (cell == "b"||cell=="k")
+                else if (cell == "b" || cell == "k")
                 {
                     StageData::Get()->SetPanelData(ePanelID::eDokan_b, pos, 1, 1);
                 }
@@ -631,8 +807,7 @@ void InGameScene::PlayUpdate(float delta_second)
 {
     const float screen_width = 1024.0f;
 
-    animation_time += delta_second;
-    Animation();
+
 
     //アクタの更新
     for (auto actor : owned_actors)
@@ -747,70 +922,85 @@ void InGameScene::CheckCollision()
     // ==========================================
     // 1. マリオと敵の当たり判定（踏みつけ・ダメージ）
     // ==========================================
+    // プレイヤーが存在する場合のみ、敵との当たり判定を行う
     if (player != nullptr)
     {
+        // プレイヤーの現在の当たり判定（上下左右の端の座標）を取得
         float p_left, p_top, p_right, p_bottom;
         player->GetCollisionRect(p_left, p_top, p_right, p_bottom);
 
-        // 1フレーム前のマリオの足元Y座標（上から降ってきたかの判定に使用）
+        // 1フレーム前のマリオの足元Y座標（上から降ってきて踏んだかの判定に使用）
         float prev_bottom = player->GetPreviousLocation().y + (p_bottom - p_top) * 0.5f;
+        // プレイヤーの縦方向の移動速度（プラスなら落下中、マイナスなら上昇中）
         float vy = player->GetVelocity().y;
 
+        // ステージ上の全アクターを順番にチェック
         for (Actor* actor : owned_actors)
         {
+            // アクターが存在しない、または「敵」タグ以外はスキップ
             if (!actor || actor->GetActorTag() != eActorTag::eEnemy) continue;
 
+            // 敵の種類を判別するためにダウンキャスト
             Kuribo* kuribo = dynamic_cast<Kuribo*>(actor);
             Nokonoko* nokonoko = dynamic_cast<Nokonoko*>(actor);
 
             // すでに潰れている、または吹っ飛び中のクリボーは当たり判定をスキップ
             if (kuribo != nullptr && (kuribo->IsCrushed() || kuribo->IsBlownAway())) continue;
 
-            // 敵の当たり判定矩形（1マス分より少し内側にすると理不尽な接触が減る）
+            // 敵の当たり判定の半分の幅・高さを計算（見た目より少し内側にし、理不尽な接触を防ぐ）
             float half_w = draw_chip_size * 0.42f;
+            // 歩行中のノコノコは縦に長いため高さを大きめに設定し、甲羅状態やクリボーは標準の高さにする
             float half_h = (nokonoko != nullptr && nokonoko->GetState() == eNokonokoState::eWalk)
                 ? draw_chip_size * 0.6f
                 : draw_chip_size * 0.45f;
 
+            // 敵の中心座標から、当たり判定の四隅（上下左右）の座標を算出
             Vector2 e_pos = actor->GetLocation();
             float e_left = e_pos.x - half_w;
             float e_right = e_pos.x + half_w;
             float e_top = e_pos.y - half_h;
             float e_bottom = e_pos.y + half_h;
 
-            // 矩形同士の重なりチェック（AABB）
+            // プレイヤーと敵の矩形同士が重なっているかチェック（AABB判定）
             if (p_right > e_left && p_left < e_right && p_bottom > e_top && p_top < e_bottom)
             {
-                // 落下中（vy > 0）かつ、前フレームの足元が敵の中心より上にあったら「踏みつけ」
+                // 「落下中（vy > 0）」かつ「1フレーム前の足元が敵の中心より上」なら踏みつけとみなす
                 bool is_stomp = (vy > 0.0f) && (prev_bottom <= e_pos.y);
 
                 if (is_stomp)
                 {
+                    score += 100;
+                    // --- 踏みつけ成功時の処理 ---
                     if (kuribo != nullptr)
                     {
-                        kuribo->Crush();
+                        kuribo->Crush(); // クリボーを潰す
                     }
                     else if (nokonoko != nullptr)
                     {
-                        nokonoko->OnStomped(player->GetLocation().x);
+                        nokonoko->OnStomped(player->GetLocation().x); // ノコノコを踏んだ時の状態変化（甲羅化など）
+
                     }
-                    player->OnStompEnemy();
+                    player->OnStompEnemy(); // プレイヤーを少し跳ねさせる
                 }
                 else
                 {
-                    // 横から当たった場合：静止中のノコノコ甲羅なら蹴り飛ばす
+                    // --- 横または下から当たった時の処理 ---
+                    // 静止中のノコノコ甲羅であれば、ダメージではなく蹴り飛ばす
                     if (nokonoko != nullptr && nokonoko->GetState() == eNokonokoState::eShellStop)
                     {
                         nokonoko->OnStomped(player->GetLocation().x);
                     }
                     else
                     {
+                        // それ以外の敵や動いている甲羅に当たったらダメージを受ける
                         player->OnDamage();
+                        //stock -= 1;
                     }
                 }
             }
         }
     }
+
     // ==========================================
         // 2. 敵同士の当たり判定（反転・滑走甲羅のなぎ倒し）
         // ==========================================
@@ -899,9 +1089,9 @@ void InGameScene::ChangeStage()
     else if (is_underground == true)
     {
         is_underground = false;
-       // camera_x=0.0f
+        // camera_x=0.0f
 
-        //地上ステージ読み込み
+         //地上ステージ読み込み
         LoadStageData("assets/data/mario_stage_2d_array.csv");
 
         //プレイヤーを地上の出口土管へ
@@ -911,7 +1101,7 @@ void InGameScene::ChangeStage()
             player->SetLocation(Vector2(57.5f * draw_chip_size, 9.0f * draw_chip_size));
         }
     }
-    
+
 }
 
 void InGameScene::Animation()

@@ -26,6 +26,8 @@ private:
 
 private:
     int score;//スコア
+	int coin_count;
+	int stock;
 	std::vector<Actor*>owned_actors;//所有するアクタ
 	class Mario* player;//プレイヤー情報
 	class Enemy* enemy;//敵情報
@@ -66,6 +68,33 @@ private:
 	int sky;//空画像
 
 	float camera_x;//カメラのX座標（スクロール量）
+
+	float time_limit;   // 制限時間（秒）※追加
+	bool is_time_up;    // タイムアップ判定フラグ ※追加
+
+	// 文字フォントスプライト
+	DivSprite* fontAlphaSprite;
+	DivSprite* fontNumSprite;
+
+	Sprite* nameMarioSprite;
+	Sprite* worldSprite;
+	Sprite* timeSprite;
+	Sprite* topSprite;
+	DivSprite* coinSprite; 
+	DivSprite* uicoinSprite;// uicoin.png (4分割)
+	DivSprite* num;//スコアとコインカウント用
+
+	// タイマー・アニメーション
+	float disp_timer;
+	bool is_disp;
+	int coinAnimFrame;
+	int coinCurrentFrame;
+
+	int coin_se_handle;		// コイン獲得SEのハンドル
+
+	// カスタム文字描画関数
+	//void DrawStringCustom(int x, int y, const char* str) const;
+	void DrawStringCustom(int x, int y, const char* str, double scale = 2.0, int charWidth = 32) const;
 
 public:
 	InGameScene();
