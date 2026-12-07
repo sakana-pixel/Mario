@@ -33,6 +33,8 @@ private:
 	int font_handle;//フォントハンドル
 	eGameState state;//ゲームの状態
 	bool is_underground;//地下ステージ判定
+	int animation_num;//アニメーション番号
+	float animation_time;//アニメーション時間
 
 	std::vector<std::vector<std::string>>bg_data;//背景データ
 
@@ -74,6 +76,7 @@ public:
 	virtual eSceneType Update(float delta_second) override;//更新
 	virtual void Draw() const override;//描画
 	virtual void Finalize() override;//終了時処理
+	virtual void Animation();
 
 public:
 	virtual eSceneType GetNowSceneType() const override;

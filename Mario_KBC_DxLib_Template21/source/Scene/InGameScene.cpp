@@ -38,6 +38,8 @@ InGameScene::InGameScene()
     , Mt0(-1),Mt1(-1),Mt2(-1),Mt3(-1),Mt4(-1),Mt5(-1)
     , sky(-1)
     ,is_underground(false)
+    ,animation_time(0)
+    ,animation_num(0)
 {
 
 }
@@ -270,7 +272,7 @@ void InGameScene::Draw() const
                 break;
             
             case ePanelID::eHatena:
-                Stage_handle = (*hatena)[0];
+                Stage_handle = (*hatena)[animation_num];
                 break;
 
             case ePanelID::eHardBlock:
@@ -306,7 +308,7 @@ void InGameScene::Draw() const
                 break;
 
             case ePanelID::eCoin:
-                Stage_handle = (*coin)[0];
+                Stage_handle = (*coin)[animation_num];
                 break;
 
             case ePanelID::eUnderWall:
@@ -399,6 +401,12 @@ void InGameScene::Finalize()
     {
         delete hatena;
         hatena = nullptr;
+    }
+
+    if (coin)
+    {
+        delete coin;
+        coin = nullptr;
     }
 }
 
@@ -622,6 +630,9 @@ void InGameScene::ChangeGameState(eGameState new_state)
 void InGameScene::PlayUpdate(float delta_second)
 {
     const float screen_width = 1024.0f;
+
+    animation_time += delta_second;
+    Animation();
 
     //アクタの更新
     for (auto actor : owned_actors)
@@ -901,4 +912,13 @@ void InGameScene::ChangeStage()
         }
     }
     
+}
+
+void InGameScene::Animation()
+{
+    const float frame_duration = 0.20f;//1コマ当たりの描画時間
+
+    //アニメーションのフレーム数を計算
+    int total_frames = static_cast<int>(animation_time / frame_duration);
+    animation_num = total_frames % 4;
 }
