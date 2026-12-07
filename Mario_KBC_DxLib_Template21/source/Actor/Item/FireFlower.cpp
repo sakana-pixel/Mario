@@ -49,11 +49,14 @@ void FireFlower::Update(float delta_second)
         currentFrame = (currentFrame + 1) % 4;
     }
 
+    const float CHIP_DRAW_SIZE = 768.0f / 14.0f;
+
     if (state == 0)
     {
-        location.y -= 1.0f;
-        if (startY - location.y >= height)
+        location.y -= 60.0f * delta_second;
+        if (startY - location.y >= CHIP_DRAW_SIZE)
         {
+            location.y = startY - CHIP_DRAW_SIZE;
             state = 1;
         }
     }
@@ -61,10 +64,24 @@ void FireFlower::Update(float delta_second)
 
 void FireFlower::Draw() const
 {
-    if (actor_state != eActorState::eActive || imageHandles[currentFrame] == -1) return;
+    Draw(0.0f);
+}
 
-    // int 配列の指定コマを描画
-    DrawGraph((int)location.x, (int)location.y, imageHandles[currentFrame], TRUE);
+void FireFlower::Draw(float camera_x) const
+{
+    if (actor_state != eActorState::eActive) return;
+
+    int handle = imageHandles[currentFrame];
+    if (handle == -1) return;
+
+    const float CHIP_DRAW_SIZE = 768.0f / 14.0f;
+    float half = CHIP_DRAW_SIZE * 0.5f;
+    int x1 = static_cast<int>(location.x - half - camera_x);
+    int y1 = static_cast<int>(location.y - half);
+    int x2 = static_cast<int>(location.x + half - camera_x);
+    int y2 = static_cast<int>(location.y + half);
+
+    DrawExtendGraph(x1, y1, x2, y2, handle, TRUE);
 }
 
 void FireFlower::OnHitCollisionEnter(Actor* actor)

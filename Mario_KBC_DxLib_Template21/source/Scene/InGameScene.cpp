@@ -183,19 +183,60 @@ eSceneType InGameScene::Update(float delta_second)
     Vector2 coinPos;
     if (player != nullptr && player->ConsumeHatenaHit(coinPos))
     {
-        // 1. コインを生成してシーンの管理リスト（owned_actors）に追加
-        Coin* spawnCoin = new Coin();
-        spawnCoin->Initialize();
-        spawnCoin->SpawnFromBlock(coinPos.x, coinPos.y);
-        owned_actors.push_back(spawnCoin);
+        const float draw_chip_size = 768.0f / 14.0f;
 
-        // 2. コイン枚数・スコアの加算（100枚で1UPなどの処理があればここに追加）
-        coin_count++;
-        score += 200;
-        PlaySoundMem(coin_se_handle, DX_PLAYTYPE_BACK);
+        // ★coinPos が多少ズレていても、その位置が含まれるマス番号 (gx, gy) を特定し、
+        //   そのマスの「ど真ん中の座標」を直接計算する！
+        int gx = static_cast<int>((coinPos.x + draw_chip_size * 0.25f) / draw_chip_size);
+        int gy = static_cast<int>((coinPos.y + draw_chip_size * 0.25f) / draw_chip_size);
+
+        float spawnX = (gx + 0.5f) * draw_chip_size;
+        float spawnY = (gy + 0.5f) * draw_chip_size;
+
+        if (gx == 21)
+        {
+            Mushroom* item = new Mushroom();
+            item->Initialize();
+            item->Spawn(spawnX, spawnY);
+            owned_actors.push_back(item);
+            score += 200;
+        }
+        else if (gx == 64)
+        {
+            OneUpMushroom* item = new OneUpMushroom();
+            item->Initialize();
+            item->Spawn(spawnX, spawnY);
+            owned_actors.push_back(item);
+            score += 200;
+        }
+        else if (gx == 78 || gx == 109)
+        {
+            FireFlower* item = new FireFlower();
+            item->Initialize();
+            item->Spawn(spawnX, spawnY);
+            owned_actors.push_back(item);
+            score += 200;
+        }
+        else if (gx == 100)
+        {
+            SuperStar* item = new SuperStar();
+            item->Initialize();
+            item->Spawn(spawnX, spawnY);
+            owned_actors.push_back(item);
+            score += 200;
+        }
+        else
+        {
+            Coin* spawnCoin = new Coin();
+            spawnCoin->Initialize();
+            spawnCoin->SpawnFromBlock(coinPos.x, coinPos.y);
+            owned_actors.push_back(spawnCoin);
+
+            coin_count++;
+            score += 200;
+            PlaySoundMem(coin_se_handle, DX_PLAYTYPE_BACK);
+        }
     }
-
-
 
 
     // イベントがなければ現在のシーン（インゲーム）を維持
@@ -352,6 +393,18 @@ void InGameScene::Draw() const
             }
         }
     }
+    for (Actor* actor : owned_actors)
+    {
+        if (!actor) continue;
+        eActorTag tag = actor->GetActorTag();
+        if (tag == eActorTag::eItem_Mushroom ||
+            tag == eActorTag::eItem_FireFlower ||
+            tag == eActorTag::eItem_SuperStar ||
+            tag == eActorTag::eItem_OneUpMushroom)
+        {
+            actor->Draw(camera_x);
+        }
+    }
 
     //ステージを描画する
     const auto& stage_map = StageData::Get()->GetAll();
@@ -506,10 +559,16 @@ void InGameScene::Draw() const
     //キャラクターの描画（camera_x を渡す）
     for (Actor* actor : owned_actors)
     {
-        if (actor)
+        if (!actor) continue;
+        eActorTag tag = actor->GetActorTag();
+        if (tag == eActorTag::eItem_Mushroom ||
+            tag == eActorTag::eItem_FireFlower ||
+            tag == eActorTag::eItem_SuperStar ||
+            tag == eActorTag::eItem_OneUpMushroom)
         {
-            actor->Draw(camera_x);
+            continue; // すでにステージより奥に描画済みなのでスキップ
         }
+        actor->Draw(camera_x);
     }
 
     // MARIO & スコア (X: 200 -> 250, Y: 60/95 -> 30/60)
@@ -555,6 +614,12 @@ void InGameScene::Draw() const
     // ③ ワールド表記（間隔だけ 40 に指定）
     DrawStringCustom(615, 60, "1-1", 2.0);
 
+    if (player != nullptr)
+    {
+        int player_gx = static_cast<int>(player->GetLocation().x / draw_chip_size);
+        sprintf_s(buf, "GX:%d", player_gx);
+        DrawStringCustom(20, 100, buf, 2.0);
+    }
 
 }
 

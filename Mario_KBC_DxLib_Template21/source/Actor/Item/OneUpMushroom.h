@@ -22,6 +22,7 @@ public:
     virtual void Initialize() override;
     virtual void Update(float delta_second) override;
     virtual void Draw() const override;
+    virtual void Draw(float camera_x) const override;
     virtual void OnHitCollisionEnter(Actor* actor) override;
     virtual eActorTag GetActorTag() const override { return eActorTag::eItem_OneUpMushroom; }
 

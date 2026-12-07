@@ -25,6 +25,7 @@ public:
     virtual void Initialize() override;
     virtual void Update(float delta_second) override;
     virtual void Draw() const override;
+    void Draw(float camera_x) const;
     virtual void OnHitCollisionEnter(Actor* actor) override;
     virtual eActorTag GetActorTag() const override { return eActorTag::eItem_SuperStar; }
 

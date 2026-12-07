@@ -518,27 +518,27 @@ void Mario::HitBlock(int gx, int gy)
 		return;
 	}
 
-	// ハテナブロックを叩いた場合
-	if (map[gy][gx] == ePanelID::eHatena)
+	// ★ハテナブロック、またはアイテム入りのレンガブロック（gx == 100 のスター）を叩いた場合
+	bool is_item_block = (map[gy][gx] == ePanelID::eHatena) ||
+		(map[gy][gx] == ePanelID::eBlock && gx == 100);
+
+	if (is_item_block)
 	{
 		// 1. 叩き済みブロック（eHardBlock）へ変更する
-		// StageData側の座標計算式 (location - STAGE_OFFSET) / CHIP_SIZE に合わせた座標を作る
 		Vector2 stagePos(
 			gx * StageData::CHIP_SIZE + StageData::STAGE_OFFSET.x + 1.0f,
 			gy * StageData::CHIP_SIZE + StageData::STAGE_OFFSET.y + 1.0f
 		);
 		StageData::Get()->SetPanelData(ePanelID::eHardBlock, stagePos, 1, 1);
 
-		// 2. まだこのフレームでハテナブロック判定を処理していなければ記録する
+		// 2. まだこのフレームでブロック判定を処理していなければ記録する
 		if (!is_hit_hatena)
 		{
-			// コインの出現座標（描画サイズ40pxに合わせてブロックの中央に配置）を記録
 			hatena_spawn_pos.x = gx * draw_chip_size + (draw_chip_size - 40.0f) / 2.0f;
 			hatena_spawn_pos.y = gy * draw_chip_size;
 			is_hit_hatena = true;
 		}
 	}
-	// 今後ここに `else if (map[gy][gx] == ePanelID::eBlock)` などを追加してレンガ破壊などを実装できます
 }
 
 
