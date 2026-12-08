@@ -141,6 +141,7 @@
     <ClCompile Include="source\Actor\Character\Enemy\kuribo-.cpp" />
     <ClCompile Include="source\Actor\Character\Enemy\nokonoko.cpp" />
     <ClCompile Include="source\Actor\Character\Mario.cpp" />
+    <ClCompile Include="source\Actor\Item\Coin.cpp" />
     <ClCompile Include="source\Actor\Item\OneUpMushroom.cpp" />
     <ClCompile Include="source\Actor\Item\FireFlower.cpp" />
     <ClCompile Include="source\Actor\Item\Mushroom.cpp" />
@@ -164,6 +165,7 @@
     <ClInclude Include="source\Actor\Character\Enemy\kuribo-.h" />
     <ClInclude Include="source\Actor\Character\Enemy\nokonoko.h" />
     <ClInclude Include="source\Actor\Character\Mario.h" />
+    <ClInclude Include="source\Actor\Item\Coin.h" />
     <ClInclude Include="source\Actor\Item\OneUpMushroom.h" />
     <ClInclude Include="source\Actor\Item\FireFlower.h" />
     <ClInclude Include="source\Actor\Item\Mushroom.h" />

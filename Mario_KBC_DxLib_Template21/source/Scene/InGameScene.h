@@ -44,6 +44,7 @@ private:
 	DivSprite* hatena;//ハテナブロック
 	int block;//レンガブロック
 	int hard_block;//固いブロック
+	int kara_block;//空のブロック
 	int dokan_lu;//土管　左上
 	int dokan_ru;//土管　右上
 	int dokan_ld;//土管　左下

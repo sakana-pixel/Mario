@@ -77,6 +77,7 @@ void InGameScene::Initialize()
     hard_block = AssetContainer::Get()->GetImages("Block/kai_block.png");
     under_floor = AssetContainer::Get()->GetImages("Block/tika_floor.png");
     under_block = AssetContainer::Get()->GetImages("Block/blackblock.png");
+    kara_block = AssetContainer::Get()->GetImages("Block/kara_block.png");
 
     dokan_lu = AssetContainer::Get()->GetImages("dokan_left_up.png");
     dokan_ru = AssetContainer::Get()->GetImages("dokan_right_up.png");
@@ -457,6 +458,14 @@ void InGameScene::Draw() const
                 Stage_handle = hard_block;
                 break;
 
+            case ePanelID::eHiddenBlock:
+                Stage_handle = -1;
+                break;
+
+            case ePanelID::ekaraBlock:
+                Stage_handle = kara_block;
+                break;
+
             case ePanelID::eDokan_a:
                 Stage_handle = dokan_lu;
                 break;
@@ -817,6 +826,10 @@ void InGameScene::LoadStageData(const std::string& csv_path)
                 else if (cell == "t")
                 {
                     StageData::Get()->SetPanelData(ePanelID::eYokoDokan_fork_down, pos, 1, 1);
+                }
+                else if (cell == "u")
+                {
+                    StageData::Get()->SetPanelData(ePanelID::eHiddenBlock, pos, 1, 1);
                 }
             }
             x++;

@@ -15,6 +15,8 @@ enum class ePanelID : unsigned char
 	eGate,
 	eBlock,//ブロック
 	eHardBlock,//固いブロック
+	ekaraBlock,//空ブロック
+	eHiddenBlock,//隠しブロック
 	eHatena,//ハテナブロック
 	eDokan_a,//土管　左上
 	eDokan_b,//土管　右上
