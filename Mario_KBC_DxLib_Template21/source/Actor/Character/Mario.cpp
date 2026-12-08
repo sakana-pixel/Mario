@@ -66,7 +66,10 @@ Mario::Mario()
 	, animation_num()
 	, state(tibi)
 	, level(0)
-	, move_animation("Mario/mario.png", 9, 1) // 9コマ×1行のスプライトシートを読み込み
+	, Tibi_a("Mario/mario.png", 9, 1) // 9コマ×1行のスプライトシートを読み込み
+	, Deka_a("Mario/dekamario.png",10,1)
+	, Fire_a("Mario/faiyamario.png", 9, 1)
+	, animation(Tibi_a)
 	, is_animation(false)
 	, is_Ground(true)
 	, is_jumptrigger(false)
@@ -96,7 +99,7 @@ void Mario::Initialize()
 	gravity = 1100.0f;          // 重力加速度
 	walkAcceleration = 400.0f;  // 通常歩き加速度
 	dashAcceleration = 700.0f;  // ダッシュ時加速度
-	walkMaxSpeed = 200.0f;      // 通常歩き最高速度
+	walkMaxSpeed = 250.0f;      // 通常歩き最高速度
 	dashMaxSpeed = 300.0f;      // ダッシュ時最高速度
 	friction = 600.0f;          // 地上の摩擦（減速度）
 	airFriction = 50.0f;       // 空中の空気抵抗（減速度）
@@ -115,7 +118,7 @@ void Mario::Initialize()
 	// 状態フラグ・初期画像設定
 	flag = 0.0f;
 	star_mode = false;
-	image = move_animation[0];
+	image = animation[0];
 }
 
 void Mario::Update(float delta_second)
@@ -178,11 +181,25 @@ void Mario::OnHitCollisionEnter(Actor* actor)
 	if (tag == eActorTag::eItem_Mushroom)
 	{
 		// キノコを取得した際の処理
-		level = 1; // スーパーマリオに変身
+		if (state == tibi)
+		{
+			state = deka; // デカマリオに変身
+			level = 1; // スーパーマリオに変身
+		}
 	}
 	if (tag == eActorTag::eItem_FireFlower)
 	{
 		// ファイアマリオ
+		if (state == tibi)
+		{
+			state = deka;
+			level = 1; // スーパーマリオに変身
+		}
+		else if (state == deka)
+		{
+			state = fire; // ファイアマリオに変身
+			level = 2; // ファイアマリオに変身
+		}
 	}
 	if (tag == eActorTag::eItem_SuperStar)
 	{
@@ -246,9 +263,23 @@ void Mario::OnStompEnemy()
 
 void Mario::OnDamage()
 {
-
+	if (state == tibi)
+	{
+		// 小マリオの状態でダメージを受けた場合、ゲームオーバー処理などを行う
+	}
+	else if (state == deka)
+	{
+		// スーパーマリオの状態でダメージを受けた場合、小マリオに戻る
+		state = tibi;
+		level = 0;
+	}
+	else if (state == fire)
+	{
+		// ファイアマリオの状態でダメージを受けた場合、スーパーマリオに戻る
+		state = deka;
+		level = 1;
+	}
 }
-
 
 void Mario::InputCheck(float delta_second)
 {
@@ -550,38 +581,43 @@ void Mario::HitBlock(int gx, int gy)
 	}
 }
 
-
 void Mario::MoveAnimation(float delta_second)
 {
-	if (is_animation)
+	if (!is_animation)
 	{
-		animation_time += delta_second;
-		if (animation_time >= 0.2f)
-		{
-			if (animation_flag == true)
-			{
-				animation_num++;
-				if (animation_num >= 4)
-				{
-					animation_flag = false;
-					animation_num--;
-				}
-			}
-			if (animation_flag == false)
-			{
-				animation_num--;
-				if (animation_num <= 1)
-				{
-					animation_flag = true;
-				}
-			}
-			animation_time = 0.0f;
-			image = move_animation[animation_num];
-		}
+		animation_num = 0;
+		animation_time = 0.0f;
+		image = animation[0];
+		return;
 	}
-	else
+
+	// 再生するコマの順番を定義（4ステップで1周：中→右→中→左）
+	const int tibi_frames[4] = { 2, 3, 2, 1 };
+	const int deka_frames[4] = { 3, 4, 3, 2 };
+
+	animation_time += delta_second;
+
+	// 速度に応じて間隔を変える
+	float interval = 0.15f;
+	if (is_dash)
 	{
-		image = move_animation[0];
+		interval = 0.1f; // ダッシュ時は速くする
+	}
+
+	if (animation_time >= interval)
+	{
+		animation_time = 0.0f;
+		animation_num = (animation_num + 1) % 4; // 0 → 1 → 2 → 3 → 0 とループ
+	}
+
+	// 現在の状態に合わせて画像をセット（変身した瞬間に即座に正しい画像になる）
+	if (state == tibi)
+	{
+		image = animation[tibi_frames[animation_num]];
+	}
+	else if (state == deka || state == fire)
+	{
+		image = animation[deka_frames[animation_num]];
 	}
 }
 
@@ -596,17 +632,23 @@ void Mario::UpdateCollision()
 
 void Mario::Tibi()
 {
-
+	collisionWidth = 48.0f;
+	collisionHeight = 64.0f;
+	animation = Tibi_a;
 }
 
 void Mario::Deka()
 {
-
+	collisionWidth = 48.0f;
+	collisionHeight = 128.0f;
+	animation = Deka_a;
 }
 
 void Mario::Fire()
 {
-
+	collisionWidth = 48.0f;
+	collisionHeight = 128.0f;
+	animation = Fire_a;
 }
 
 void Mario::Jump(float delta_second)
