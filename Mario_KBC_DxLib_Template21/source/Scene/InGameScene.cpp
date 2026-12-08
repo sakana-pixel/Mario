@@ -944,24 +944,40 @@ void InGameScene::PlayUpdate(float delta_second)
     }
     CheckCollision();
 
-    // 潰れ終わったクリボー・穴に落ちた敵を削除
+    // 潰れ終わったクリボー・穴に落ちた敵・取得されたアイテムを削除
     for (auto it = owned_actors.begin(); it != owned_actors.end(); )
     {
         Actor* actor = *it;
         bool should_delete = false;
 
-        if (actor != nullptr && actor->GetActorTag() == eActorTag::eEnemy)
+        if (actor != nullptr)
         {
-            // 穴の下へ落ちたら削除
-            if (actor->GetLocation().y > 768.0f + 100.0f)
+            eActorTag tag = actor->GetActorTag();
+
+            if (tag == eActorTag::eEnemy)
             {
-                should_delete = true;
+                // 穴の下へ落ちたら削除
+                if (actor->GetLocation().y > 768.0f + 100.0f)
+                {
+                    should_delete = true;
+                }
+                else
+                {
+                    // 潰れてタイマーが0になったクリボーを削除
+                    Kuribo* k = dynamic_cast<Kuribo*>(actor);
+                    if (k != nullptr && k->IsDead())
+                    {
+                        should_delete = true;
+                    }
+                }
             }
-            else
+            // ★追加：取得された・穴に落ちたアイテム（eDead）を削除
+            else if (tag == eActorTag::eItem_Mushroom ||
+                tag == eActorTag::eItem_FireFlower ||
+                tag == eActorTag::eItem_SuperStar ||
+                tag == eActorTag::eItem_OneUpMushroom)
             {
-                // 潰れてタイマーが0になったクリボーを削除
-                Kuribo* k = dynamic_cast<Kuribo*>(actor);
-                if (k != nullptr && k->IsDead())
+                if (actor->GetActorState() == eActorState::eDead)
                 {
                     should_delete = true;
                 }
@@ -1103,6 +1119,8 @@ void InGameScene::CheckCollision()
             {
                 // マリオにアイテム取得を通知
                 player->OnHitCollisionEnter(actor);
+
+                actor->OnHitCollisionEnter(player);
             }
         }
     }
