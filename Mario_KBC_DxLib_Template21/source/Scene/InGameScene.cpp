@@ -1066,10 +1066,50 @@ void InGameScene::CheckCollision()
             }
         }
     }
+    // ==========================================
+    // 2. マリオとアイテムの当たり判定
+    // ==========================================
+    if (player != nullptr)
+    {
+        float p_left, p_top, p_right, p_bottom;
+        player->GetCollisionRect(p_left, p_top, p_right, p_bottom);
+
+        for (Actor* actor : owned_actors)
+        {
+            if (actor == nullptr) continue;
+
+            eActorTag tag = actor->GetActorTag();
+
+            // アイテム以外はスキップ
+            if (tag != eActorTag::eItem_Mushroom &&
+                tag != eActorTag::eItem_FireFlower &&
+                tag != eActorTag::eItem_SuperStar &&
+                tag != eActorTag::eItem_OneUpMushroom)
+            {
+                continue;
+            }
+
+            // アイテムの位置と半径を取得
+            Vector2 item_pos = actor->GetLocation();
+            float item_radius = actor->GetRadius();
+
+            float i_left = item_pos.x - item_radius;
+            float i_right = item_pos.x + item_radius;
+            float i_top = item_pos.y - item_radius;
+            float i_bottom = item_pos.y + item_radius;
+
+            // マリオとアイテムの矩形が重なっているか判定
+            if (p_right > i_left && p_left < i_right && p_bottom > i_top && p_top < i_bottom)
+            {
+                // マリオにアイテム取得を通知
+                player->OnHitCollisionEnter(actor);
+            }
+        }
+    }
 
     // ==========================================
-        // 2. 敵同士の当たり判定（反転・滑走甲羅のなぎ倒し）
-        // ==========================================
+    // 3. 敵同士の当たり判定（反転・滑走甲羅のなぎ倒し）
+    // ==========================================
     const float hit_dist = draw_chip_size * 0.85f;
 
     for (size_t i = 0; i < owned_actors.size(); ++i)

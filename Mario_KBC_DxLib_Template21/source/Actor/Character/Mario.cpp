@@ -93,19 +93,19 @@ void Mario::Initialize()
 
 	// 移動・物理挙動パラメータ
 	speed = 1.0f;
-	gravity = 1000.0f;          // 重力加速度
-	walkAcceleration = 500.0f;  // 通常歩き加速度
-	dashAcceleration = 800.0f;  // ダッシュ時加速度
-	walkMaxSpeed = 150.0f;      // 通常歩き最高速度
-	dashMaxSpeed = 250.0f;      // ダッシュ時最高速度
-	friction = 500.0f;          // 地上の摩擦（減速度）
-	airFriction = 100.0f;       // 空中の空気抵抗（減速度）
+	gravity = 1100.0f;          // 重力加速度
+	walkAcceleration = 400.0f;  // 通常歩き加速度
+	dashAcceleration = 700.0f;  // ダッシュ時加速度
+	walkMaxSpeed = 200.0f;      // 通常歩き最高速度
+	dashMaxSpeed = 300.0f;      // ダッシュ時最高速度
+	friction = 600.0f;          // 地上の摩擦（減速度）
+	airFriction = 50.0f;       // 空中の空気抵抗（減速度）
 
 	// ジャンプ関連パラメータ
-	jump = 400.0f;              // ジャンプ初速
+	jump = 450.0f;              // ジャンプ初速
 	jumpBoost = 1500.0f;        // 長押し時の追加上昇力
 	jumpheldtime = 0.0f;        // ジャンプボタン長押し経過時間
-	maxjumpheldtime = 0.3f;     // 長押し上昇が有効な最大時間
+	maxjumpheldtime = 0.25f;     // 長押し上昇が有効な最大時間
 
 	// 当たり判定サイズ設定
 	radius = 10.0f;
@@ -175,13 +175,22 @@ void Mario::OnHitCollisionEnter(Actor* actor)
 
 	eActorTag tag = actor->GetActorTag();
 
-	if (tag == eActorTag::eEnemy)
-	{
-		// 敵に接触した際の処理
-	}
-	else if (tag == eActorTag::eItem_Mushroom)
+	if (tag == eActorTag::eItem_Mushroom)
 	{
 		// キノコを取得した際の処理
+		level = 1; // スーパーマリオに変身
+	}
+	if (tag == eActorTag::eItem_FireFlower)
+	{
+		// ファイアマリオ
+	}
+	if (tag == eActorTag::eItem_SuperStar)
+	{
+		// スターマリオ
+	}
+	if (tag == eActorTag::eItem_OneUpMushroom)
+	{
+		// 1UPキノコ
 	}
 }
 
@@ -547,7 +556,7 @@ void Mario::MoveAnimation(float delta_second)
 	if (is_animation)
 	{
 		animation_time += delta_second;
-		if (animation_time >= 0.3f)
+		if (animation_time >= 0.2f)
 		{
 			if (animation_flag == true)
 			{
