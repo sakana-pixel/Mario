@@ -14,7 +14,10 @@ class Mario : public Character
 {
 private:
 	Vector2 previousLocation;	//前回の位置情報
-	DivSprite move_animation;	//移動アニメーション
+	DivSprite Tibi_a;	//ちびマリオのアニメーション画像
+	DivSprite Deka_a;	//でかマリオのアニメーション画像
+	DivSprite Fire_a;	//ファイアマリオのアニメーション画像
+	DivSprite animation;		//アニメーション
 	float animation_time;		//アニメーション時間
 	int animation_num;			//アニメーション番号
 	eState state;				//状態

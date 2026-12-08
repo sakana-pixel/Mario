@@ -957,24 +957,40 @@ void InGameScene::PlayUpdate(float delta_second)
     }
     CheckCollision();
 
-    // 潰れ終わったクリボー・穴に落ちた敵を削除
+    // 潰れ終わったクリボー・穴に落ちた敵・取得されたアイテムを削除
     for (auto it = owned_actors.begin(); it != owned_actors.end(); )
     {
         Actor* actor = *it;
         bool should_delete = false;
 
-        if (actor != nullptr && actor->GetActorTag() == eActorTag::eEnemy)
+        if (actor != nullptr)
         {
-            // 穴の下へ落ちたら削除
-            if (actor->GetLocation().y > 768.0f + 100.0f)
+            eActorTag tag = actor->GetActorTag();
+
+            if (tag == eActorTag::eEnemy)
             {
-                should_delete = true;
+                // 穴の下へ落ちたら削除
+                if (actor->GetLocation().y > 768.0f + 100.0f)
+                {
+                    should_delete = true;
+                }
+                else
+                {
+                    // 潰れてタイマーが0になったクリボーを削除
+                    Kuribo* k = dynamic_cast<Kuribo*>(actor);
+                    if (k != nullptr && k->IsDead())
+                    {
+                        should_delete = true;
+                    }
+                }
             }
-            else
+            // ★追加：取得された・穴に落ちたアイテム（eDead）を削除
+            else if (tag == eActorTag::eItem_Mushroom ||
+                tag == eActorTag::eItem_FireFlower ||
+                tag == eActorTag::eItem_SuperStar ||
+                tag == eActorTag::eItem_OneUpMushroom)
             {
-                // 潰れてタイマーが0になったクリボーを削除
-                Kuribo* k = dynamic_cast<Kuribo*>(actor);
-                if (k != nullptr && k->IsDead())
+                if (actor->GetActorState() == eActorState::eDead)
                 {
                     should_delete = true;
                 }
@@ -1079,10 +1095,52 @@ void InGameScene::CheckCollision()
             }
         }
     }
+    // ==========================================
+    // 2. マリオとアイテムの当たり判定
+    // ==========================================
+    if (player != nullptr)
+    {
+        float p_left, p_top, p_right, p_bottom;
+        player->GetCollisionRect(p_left, p_top, p_right, p_bottom);
+
+        for (Actor* actor : owned_actors)
+        {
+            if (actor == nullptr) continue;
+
+            eActorTag tag = actor->GetActorTag();
+
+            // アイテム以外はスキップ
+            if (tag != eActorTag::eItem_Mushroom &&
+                tag != eActorTag::eItem_FireFlower &&
+                tag != eActorTag::eItem_SuperStar &&
+                tag != eActorTag::eItem_OneUpMushroom)
+            {
+                continue;
+            }
+
+            // アイテムの位置と半径を取得
+            Vector2 item_pos = actor->GetLocation();
+            float item_radius = actor->GetRadius();
+
+            float i_left = item_pos.x - item_radius;
+            float i_right = item_pos.x + item_radius;
+            float i_top = item_pos.y - item_radius;
+            float i_bottom = item_pos.y + item_radius;
+
+            // マリオとアイテムの矩形が重なっているか判定
+            if (p_right > i_left && p_left < i_right && p_bottom > i_top && p_top < i_bottom)
+            {
+                // マリオにアイテム取得を通知
+                player->OnHitCollisionEnter(actor);
+
+                actor->OnHitCollisionEnter(player);
+            }
+        }
+    }
 
     // ==========================================
-        // 2. 敵同士の当たり判定（反転・滑走甲羅のなぎ倒し）
-        // ==========================================
+    // 3. 敵同士の当たり判定（反転・滑走甲羅のなぎ倒し）
+    // ==========================================
     const float hit_dist = draw_chip_size * 0.85f;
 
     for (size_t i = 0; i < owned_actors.size(); ++i)

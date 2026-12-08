@@ -64,6 +64,7 @@ public:
 	virtual void OnHitCollisionEnter(Actor* actor);
 	//ƒ^ƒO‚Ìˆ—
 	virtual eActorTag GetActorTag() const = 0;
+	eActorState GetActorState() const { return actor_state; }
 
 public:
 	//ˆÊ’uî•ñˆ—
