@@ -92,6 +92,27 @@ private:
 	int coinCurrentFrame;
 
 	int coin_se_handle;		// コイン獲得SEのハンドル
+	int bgm_handle = -1;                      // BGMハンドル保持用
+	int se_1up_handle = -1;                   // 1UP（残機増加）SEのハンドル
+	int se_6consecutivefireworks_handle = -1; // 6連続花火SEのハンドル
+	int se_block_handle = -1;                 // ブロックを叩いた時のSEのハンドル
+	int se_blockbreak_handle = -1;            // ブロック破壊SEのハンドル
+	int se_death_handle = -1;                 // プレイヤー死亡（ミス）SEのハンドル
+	int se_degeneration_handle = -1;          // パワーダウン（縮む）SEのハンドル
+	int se_fireball_handle = -1;              // ファイアボール発射SEのハンドル
+	int se_gameover_handle = -1;              // ゲームオーバーSEのハンドル
+	int se_goal_handle = -1;                  // ステージクリア（ゴール）SEのハンドル
+	int se_hitpipe_handle = -1;               // 土管接触（壁当たり）SEのハンドル
+	int se_itemappearance_handle = -1;        // アイテム出現SEのハンドル
+	int se_kick_handle = -1;                  // 甲羅などを蹴った時のSEのハンドル
+	int se_minijump_handle = -1;              // ちびマリオのジャンプSEのハンドル
+	int se_pipeln_handle = -1;                // 土管に入る時のSEのハンドル
+	int se_poletouch_handle = -1;             // ゴールポールに掴まった時のSEのハンドル
+	int se_powerup_handle = -1;               // パワーアップ（キノコ・フラワー取得）SEのハンドル
+	int se_star_handle = -1;                  // スターのBGM・SEのハンドル
+	int se_stepon_handle = -1;                // 敵を踏みつけた時のSEのハンドル
+	int se_superjump_handle = -1;             // スーパー（デカ）マリオのジャンプSEのハンドル
+	int se_touch_handle = -1;                 // 接触・決定など汎用タッチSEのハンドル
 
 	// カスタム文字描画関数
 	//void DrawStringCustom(int x, int y, const char* str) const;

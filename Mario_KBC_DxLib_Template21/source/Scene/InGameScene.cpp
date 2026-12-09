@@ -145,6 +145,28 @@ void InGameScene::Initialize()
 
     // 効果音の読み込み（例：assets/Sounds/coin.wav など）
     coin_se_handle = LoadSoundMem("assets/Sounds/SE_CoinPickUp.wav");
+    bgm_handle = AssetContainer::Get()->GetSound("BGM_MarioGround.wav");// BGMハンドル保持用
+    PlaySoundMem(bgm_handle, DX_PLAYTYPE_LOOP);//BGMループ再生
+    se_1up_handle = AssetContainer::Get()->GetSound("SE_1Up.wav");                   // 1UP（残機増加）SEのハンドル
+    se_6consecutivefireworks_handle = AssetContainer::Get()->GetSound("SE_6ConsecutiveFireworks.wav"); // 6連続花火SEのハンドル
+    se_block_handle = AssetContainer::Get()->GetSound("SE_Block.wav");                 // ブロックを叩いた時のSEのハンドル
+    se_blockbreak_handle = AssetContainer::Get()->GetSound("SE_BlockBreak.wav");            // ブロック破壊SEのハンドル
+    se_death_handle = AssetContainer::Get()->GetSound("SE_Death.wav");                 // プレイヤー死亡（ミス）SEのハンドル
+    se_degeneration_handle = AssetContainer::Get()->GetSound("SE_Degeneration.wav");          // パワーダウン（縮む）SEのハンドル
+    se_fireball_handle = AssetContainer::Get()->GetSound("SE_FireBall.wav");              // ファイアボール発射SEのハンドル
+    se_gameover_handle = AssetContainer::Get()->GetSound("SE_GameOver.wav");              // ゲームオーバーSEのハンドル
+    se_goal_handle = AssetContainer::Get()->GetSound("SE_Goal.wav");                  // ステージクリア（ゴール）SEのハンドル
+    se_hitpipe_handle = AssetContainer::Get()->GetSound("SE_HitPipe.wav");               // 土管接触（壁当たり）SEのハンドル
+    se_itemappearance_handle = AssetContainer::Get()->GetSound("SE_ItemAppearance.wav");        // アイテム出現SEのハンドル
+    se_kick_handle = AssetContainer::Get()->GetSound("SE_Kick.wav");                  // 甲羅などを蹴った時のSEのハンドル
+    se_minijump_handle = AssetContainer::Get()->GetSound("SE_MiniJump.wav");              // ちびマリオのジャンプSEのハンドル
+    se_pipeln_handle = AssetContainer::Get()->GetSound("SE_PipeIn.wav");                // 土管に入る時のSEのハンドル
+    se_poletouch_handle = AssetContainer::Get()->GetSound("SE_PoleTouch.wav");             // ゴールポールに掴まった時のSEのハンドル
+    se_powerup_handle = AssetContainer::Get()->GetSound("SE_PowerUp.wav");               // パワーアップ（キノコ・フラワー取得）SEのハンドル
+    se_star_handle = AssetContainer::Get()->GetSound("SE_Star.wav");                  // スターのBGM・SEのハンドル
+    se_stepon_handle = AssetContainer::Get()->GetSound("SE_StepOn.wav");                // 敵を踏みつけた時のSEのハンドル
+    se_superjump_handle = AssetContainer::Get()->GetSound("SE_SuperJump.wav");             // スーパー（デカ）マリオのジャンプSEのハンドル
+    se_touch_handle = AssetContainer::Get()->GetSound("SE_Touch.wav");                 // 接触・決定など汎用タッチSEのハンドル
 
 }
 
@@ -657,6 +679,91 @@ void InGameScene::Finalize()
     {
         delete coin;
         coin = nullptr;
+    }
+
+    if (bgm_handle != -1)
+    {
+        StopSoundMem(bgm_handle);
+    }
+    if (se_1up_handle != -1)
+    {
+        StopSoundMem(se_1up_handle);
+    }
+    if (se_6consecutivefireworks_handle != -1)
+    {
+        StopSoundMem(se_6consecutivefireworks_handle);
+    }
+    if (se_block_handle != -1)
+    {
+        StopSoundMem(se_block_handle);
+    }
+    if (se_blockbreak_handle != -1)
+    {
+        StopSoundMem(se_blockbreak_handle);
+    }
+    if (se_death_handle != -1)
+    {
+        StopSoundMem(se_death_handle);
+    }
+    if (se_degeneration_handle != -1)
+    {
+        StopSoundMem(se_degeneration_handle);
+    }
+    if (se_fireball_handle != -1)
+    {
+        StopSoundMem(se_fireball_handle);
+    }
+    if (se_gameover_handle != -1)
+    {
+        StopSoundMem(se_gameover_handle);
+    }
+    if (se_goal_handle != -1)
+    {
+        StopSoundMem(se_goal_handle);
+    }
+    if (se_hitpipe_handle != -1)
+    {
+        StopSoundMem(se_hitpipe_handle);
+    }
+    if (se_itemappearance_handle != -1)
+    {
+        StopSoundMem(se_itemappearance_handle);
+    }
+    if (se_kick_handle != -1)
+    {
+        StopSoundMem(se_kick_handle);
+    }
+    if (se_minijump_handle != -1)
+    {
+        StopSoundMem(se_minijump_handle);
+    }
+    if (se_pipeln_handle != -1)
+    {
+        StopSoundMem(se_pipeln_handle);
+    }
+    if (se_poletouch_handle != -1)
+    {
+        StopSoundMem(se_poletouch_handle);
+    }
+    if (se_powerup_handle != -1)
+    {
+        StopSoundMem(se_powerup_handle);
+    }
+    if (se_star_handle != -1)
+    {
+        StopSoundMem(se_star_handle);
+    }
+    if (se_stepon_handle != -1)
+    {
+        StopSoundMem(se_stepon_handle);
+    }
+    if (se_superjump_handle != -1)
+    {
+        StopSoundMem(se_superjump_handle);
+    }
+    if (se_touch_handle != -1)
+    {
+        StopSoundMem(se_touch_handle);
     }
 }
 
