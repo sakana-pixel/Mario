@@ -94,6 +94,116 @@ Mario::~Mario()
 
 }
 
+// ゴール演出を開始する
+void Mario::StartGoal(float poleX, float groundY)
+{
+	if (goal_phase != Goal_None) return;
+
+	goal_phase = Goal_Slide;
+	goal_pole_x = poleX;
+	goal_ground_y = groundY;
+	goal_timer = 0.0f;
+	is_pole_touched_trigger = true;
+
+	// 速度をリセットし、ポールの位置にマリオを吸着させる
+	velocity = Vector2(0.0f, 0.0f);
+	location.x = poleX - collisionWidth * 0.25f;
+	direction = FALSE; // 右向き（ポール側を向く）
+	is_animation = false;
+}
+
+// ゴール演出の毎フレーム更新
+void Mario::UpdateGoal(float delta_second)
+{
+	const float halfH = collisionHeight / 2.0f;
+
+	switch (goal_phase)
+	{
+	case Goal_Slide:
+	{
+		const float draw_chip_size = 768.0f / 14.0f;
+		const float slideSpeed = 90.0f; // 滑り降りる速度（px/秒）
+
+		// 1. マリオ自身を下に滑り降りさせる
+		location.y += slideSpeed * delta_second;
+		if (location.y + halfH >= goal_ground_y)
+		{
+			location.y = goal_ground_y - halfH;
+		}
+
+		// 2. 旗を上から一定の速度で1マスずつ下へ移動させる
+		if (goal_flag_gx != -1 && goal_flag_gy != -1 && goal_flag_gy < goal_bottom_gy)
+		{
+			goal_flag_y += slideSpeed * delta_second;
+			int nextFlagGy = static_cast<int>(std::floor(goal_flag_y / draw_chip_size));
+
+			// 1マス分進んだときだけ、1マス下へ書き換える
+			if (nextFlagGy > goal_flag_gy)
+			{
+				ePanelID emptyId = (goal_flag_gx == goal_pole_gx) ? ePanelID::ePole : ePanelID::eNone;
+				StageData::Get()->ChangePanel(goal_flag_gx, goal_flag_gy, emptyId);
+				goal_flag_gy++;
+				StageData::Get()->ChangePanel(goal_flag_gx, goal_flag_gy, ePanelID::eFlag);
+			}
+		}
+
+		// 3. 「マリオが地面に着地」かつ「旗も一番下まで降りきった」ら、少し間をおいて反対側へ向く
+		bool isMarioLanded = (location.y + halfH >= goal_ground_y);
+		bool isFlagBottom = (goal_flag_gx == -1 || goal_flag_gy == -1 || goal_flag_gy >= goal_bottom_gy);
+
+		if (isMarioLanded && isFlagBottom)
+		{
+			goal_timer += delta_second;
+
+			// 降りきってから0.5秒待ってからポールの反対側へ移動する
+			if (goal_timer >= 0.5f)
+			{
+				goal_phase = Goal_Turn;
+				goal_timer = 0.0f;
+
+				// ポールの反対側（右側）へ移動し、左を向く
+				location.x = goal_pole_x + collisionWidth * 0.5f;
+				direction = TRUE;
+			}
+		}
+		break;
+	}
+
+	case Goal_Turn:
+		// 0.8秒間ポーズをとってから歩き出す
+		goal_timer += delta_second;
+		if (goal_timer >= 0.8f)
+		{
+			goal_phase = Goal_Walk;
+			goal_timer = 0.0f;
+			direction = FALSE; // 右向き
+			is_animation = true; // 歩きアニメーションON
+		}
+		break;
+
+	case Goal_Walk:
+		// お城に向かって右へ歩く（速度: 120px/秒）
+		location.x += 120.0f * delta_second;
+		goal_timer += delta_second;
+
+		// 2.0秒歩いたらクリア完了
+		if (goal_timer >= 2.0f)
+		{
+			is_animation = false;
+			goal_phase = Goal_Clear;
+		}
+		break;
+
+	case Goal_Clear:
+		// クリア後の待機状態
+		break;
+
+	default:
+		break;
+	}
+}
+
+
 void Mario::Initialize()
 {
 	AssetContainer* container = AssetContainer::Get();
@@ -132,6 +242,15 @@ void Mario::Initialize()
 
 void Mario::Update(float delta_second)
 {
+	// ゴール演出中の場合は専用処理だけを実行して抜ける
+	if (goal_phase != Goal_None)
+	{
+		UpdateGoal(delta_second);
+		UpdateCollision();
+		MoveAnimation(delta_second);
+		return;
+	} 
+
 	// 移動前の位置を保存（壁めり込み判定などで使用）
 	previousLocation = location;
 
@@ -553,6 +672,94 @@ void Mario::CheckBlockCollision()
 
 			//ブロックを叩いたときの処理
 			HitBlock(HitGx,gy);
+		}
+	}
+
+	// --------------------------------
+// ゴールポールとの接触判定
+// --------------------------------
+	if (goal_phase == Goal_None)
+	{
+		const auto& map = StageData::Get()->GetAll();
+
+		// マリオの現在の四辺座標を再計算
+		float left = location.x - halfW;
+		float right = location.x + halfW;
+		float checkTop = location.y - halfH;
+		float checkBottom = location.y + halfH;
+
+		int gxStart = static_cast<int>(std::floor(left / draw_chip_size));
+		int gxEnd = static_cast<int>(std::floor(right / draw_chip_size));
+		int gyStart = static_cast<int>(std::floor(checkTop / draw_chip_size));
+		int gyEnd = static_cast<int>(std::floor(checkBottom / draw_chip_size));
+
+		for (int gy = gyStart; gy <= gyEnd; gy++)
+		{
+			if (gy < 0 || gy >= static_cast<int>(map.size())) continue;
+
+			for (int gx = gxStart; gx <= gxEnd; gx++)
+			{
+				if (gx < 0 || gx >= static_cast<int>(map[gy].size())) continue;
+
+				ePanelID id = map[gy][gx];
+				if (id == ePanelID::ePole || id == ePanelID::eFlag || id == ePanelID::ePoleTop)
+				{
+					// 旗（eFlag）に直接触れた場合は、1マス右にあるポール本体（gx + 1）を基準にする
+					int poleGx = gx;
+					if (id == ePanelID::eFlag && gx + 1 < static_cast<int>(map[gy].size()))
+					{
+						ePanelID rightId = map[gy][gx + 1];
+						if (rightId == ePanelID::ePole || rightId == ePanelID::ePoleTop)
+						{
+							poleGx = gx + 1;
+						}
+					}
+
+					// ポールの中心X座標
+					float poleCenterX = poleGx * draw_chip_size + draw_chip_size / 2.0f;
+
+					// ポールから真下へ辿って、最初にぶつかる地面（硬いブロック等）の上面Y座標を探す
+					float groundY = 14.0f * draw_chip_size;
+					int bottomGy = static_cast<int>(map.size()) - 1;
+					for (int searchY = gy; searchY < static_cast<int>(map.size()); searchY++)
+					{
+						if (IsSolidPanel(map[searchY][poleGx]))
+						{
+							groundY = searchY * draw_chip_size;
+							bottomGy = searchY - 1; // 土台の1つ上がポールの最下段
+							break;
+						}
+					}
+
+					// ポールの列（poleGx）またはその1マス左（poleGx - 1）から、旗（eFlag）のYマス番号を探す
+					int flagGx = -1;
+					int flagGy = -1;
+					for (int checkX = poleGx - 1; checkX <= poleGx; checkX++)
+					{
+						if (checkX < 0 || checkX >= static_cast<int>(map[0].size())) continue;
+
+						for (int searchY = 0; searchY <= bottomGy; searchY++)
+						{
+							if (map[searchY][checkX] == ePanelID::eFlag)
+							{
+								flagGx = checkX;
+								flagGy = searchY;
+								break;
+							}
+						}
+						if (flagGy != -1) break;
+					}
+
+					// ゴール演出を開始！
+					goal_pole_gx = poleGx;
+					goal_flag_gx = flagGx;
+					goal_flag_gy = flagGy;
+					goal_flag_y = flagGy * draw_chip_size;
+					goal_bottom_gy = bottomGy;
+					StartGoal(poleCenterX, groundY);
+					return;
+				}
+			}
 		}
 	}
 

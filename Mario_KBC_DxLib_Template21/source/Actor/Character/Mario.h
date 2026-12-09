@@ -10,6 +10,15 @@ enum eState
 	fire,
 };
 
+enum eGoalPhase
+{
+	Goal_None,	// 通常時
+	Goal_Slide,	// ポールを滑り降り中
+	Goal_Turn,	// ポールの反対側でポーズ中
+	Goal_Walk,	// お城へ向かって歩行中
+	Goal_Clear	// ゴール演出完了
+};
+
 class Mario : public Character
 {
 private:
@@ -57,9 +66,44 @@ private:
 	bool is_hit_hatena = false;							//ハテナブロックを叩いたか
 	Vector2 hatena_spawn_pos = Vector2(0.0f, 0.0f);		//アイテム・コインの出現座標
 
+	eGoalPhase goal_phase = Goal_None;	// ゴール演出の進行状態
+	float goal_pole_x = 0.0f;			// 掴まったポールのX座標
+	float goal_ground_y = 0.0f;			// ポール根元（着地先）のY座標
+	float goal_timer = 0.0f;			// 演出用タイマー
+	bool is_pole_touched_trigger = false; // ポールに掴まった瞬間フラグ（SE再生用）
+
+	// --- ここから追加 ---
+	int goal_pole_gx = -1;				// ポールのXマス番号
+	int goal_flag_gx = -1;				// 旗（eFlag）のXマス番号
+	int goal_flag_gy = -1;				// 現在の旗（eFlag）のYマス番号
+	float goal_flag_y = 0.0f;			// 旗の滑降用Y座標（ワールド座標）
+	int goal_bottom_gy = -1;			// ポール一番下（土台の1つ上）のYマス番号
+
 public:
 	Mario();
 	virtual ~Mario();
+
+	// ゴール演出の開始（ポールに接触したときに呼ぶ）
+	void StartGoal(float poleX, float groundY);
+
+	// ゴール中かどうか
+	bool IsGoal() const { return goal_phase != Goal_None; }
+
+	// ゴール演出がすべて完了したか（シーン遷移判定用）
+	bool IsGoalClear() const { return goal_phase == Goal_Clear; }
+
+	// ポールに掴まった瞬間を1回だけ受け取る（インゲームシーンでのSE再生用）
+	bool ConsumePoleTouch()
+	{
+		if (is_pole_touched_trigger)
+		{
+			is_pole_touched_trigger = false;
+			return true;
+		}
+		return false;
+	}
+
+	void UpdateGoal(float delta_second);
 
 public:
 	virtual void Initialize() override;
