@@ -35,7 +35,7 @@ enum class ePanelID : unsigned char
 	eYokoDokan_fork_down,//横向き土管分かれ道・下
 	ePipe_up,//横向き土管パイプ・上
 	ePipe_down,//横向き土管パイプ・下
-	
+	ekara_block,
 };
 
 /// <summary>

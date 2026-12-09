@@ -551,6 +551,9 @@ void InGameScene::Draw() const
             case ePanelID::ePipe_down:
                 Stage_handle = yokodokan_pipe_down;
                 break;
+            case ePanelID::ekara_block:
+                Stage_handle = kara_block;
+                break;
 
             default:
                 Stage_handle = floor;
