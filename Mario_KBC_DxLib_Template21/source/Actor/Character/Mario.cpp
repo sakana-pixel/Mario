@@ -291,6 +291,11 @@ void Mario::Update(float delta_second)
 	// 当たり判定矩形の座標を更新
 	UpdateCollision();
 
+	if (location.y >= 768)
+	{
+		deth();
+	}
+
 	// 移動アニメーションの更新
 	MoveAnimation(delta_second);
 }
@@ -409,9 +414,9 @@ void Mario::OnDamage()
 	}
 }
 
-void Mario::deth()
+bool Mario::deth()
 {
-
+	return true;
 }
 
 void Mario::InputCheck(float delta_second)
