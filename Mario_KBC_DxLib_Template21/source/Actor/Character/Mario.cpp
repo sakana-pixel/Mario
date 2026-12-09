@@ -281,6 +281,11 @@ void Mario::OnDamage()
 	}
 }
 
+void Mario::deth()
+{
+
+}
+
 void Mario::InputCheck(float delta_second)
 {
 	// ¶‰E‚Ì“ü—Í

@@ -80,6 +80,7 @@ public:
 	void GetCollisionRect(float& left, float& top, float& right, float& bottom) const;		// 当たり判定範囲を取得
 	void OnStompEnemy();		// 敵を踏んだとき
 	void OnDamage();			// 敵にぶつかったとき
+	void deth();				// マリオが死亡したときの処理
 
 	// ハテナブロックを叩いたか確認し、出現座標を受け取る
 	bool ConsumeHatenaHit(Vector2& outPos)
