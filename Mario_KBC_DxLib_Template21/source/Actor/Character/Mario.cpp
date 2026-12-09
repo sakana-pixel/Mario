@@ -24,6 +24,15 @@ static bool IsSolidPanel(ePanelID id)
 	case ePanelID::eDokan_c:
 	case ePanelID::eDokan_d:
 	case ePanelID::eFort:
+	case ePanelID::ekaraBlock:
+	case ePanelID::eUnderWall:
+	case ePanelID::eUnderBlock:
+	case ePanelID::eYokoDokan_up:
+	case ePanelID::eYokoDokan_down:
+	case ePanelID::eYokoDokan_fork_up:
+	case ePanelID::eYokoDokan_fork_down:
+	case ePanelID::ePipe_up:
+	case ePanelID::ePipe_down:
 		return true;
 
 	default:
@@ -563,18 +572,19 @@ void Mario::HitBlock(int gx, int gy)
 		return;
 	}
 
-	// ★ハテナブロック、またはアイテム入りのレンガブロック（gx == 100 のスター）を叩いた場合
+	// ★ハテナブロック、または隠しブロック、そしてアイテム入りのレンガブロック（gx == 100 のスター）を叩いた場合
 	bool is_item_block = (map[gy][gx] == ePanelID::eHatena) ||
-		(map[gy][gx] == ePanelID::eBlock && gx == 100);
+		(map[gy][gx] == ePanelID::eBlock && gx == 100)||
+		(map[gy][gx]==ePanelID::eHiddenBlock);
 
 	if (is_item_block)
 	{
-		// 1. 叩き済みブロック（eHardBlock）へ変更する
+		// 1. 叩き済みブロック（ekaraBlock）へ変更する
 		Vector2 stagePos(
 			gx * StageData::CHIP_SIZE + StageData::STAGE_OFFSET.x + 1.0f,
 			gy * StageData::CHIP_SIZE + StageData::STAGE_OFFSET.y + 1.0f
 		);
-		StageData::Get()->SetPanelData(ePanelID::eHardBlock, stagePos, 1, 1);
+		StageData::Get()->SetPanelData(ePanelID::ekaraBlock, stagePos, 1, 1);
 
 		// 2. まだこのフレームでブロック判定を処理していなければ記録する
 		if (!is_hit_hatena)
