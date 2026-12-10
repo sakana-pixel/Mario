@@ -261,6 +261,43 @@ eSceneType InGameScene::Update(float delta_second)
         }
     }
 
+    // ポールに掴まった瞬間の処理
+    if (player->ConsumePoleTouch())
+    {
+        score += 400;
+        // 通常BGMやスターBGMを止める
+        if (bgm_handle != -1) { StopSoundMem(bgm_handle); }
+        if (se_star_handle != -1) { StopSoundMem(se_star_handle); }
+
+        // ポール掴まり音を再生
+        if (se_poletouch_handle != -1)
+        {
+            PlaySoundMem(se_poletouch_handle, DX_PLAYTYPE_BACK);
+        }
+    }
+
+    // ゴール演出がすべて完了したらクリア処理へ
+    if (player->IsGoalClear())
+    {
+        // 1回だけファンファーレを鳴らす（InGameScene.h に bool is_goal_se_played = false; を追加）
+        if (!is_goal_se_played)
+        {
+            if (se_goal_handle != -1)
+            {
+                PlaySoundMem(se_goal_handle, DX_PLAYTYPE_BACK);
+            }
+            is_goal_se_played = true;
+        }
+
+        // クリアファンファーレが鳴り終わるまで少し待ってから ResultScene へ遷移
+        // （InGameScene.h に float goal_clear_timer = 0.0f; を追加）
+        goal_clear_timer += delta_second;
+        if (goal_clear_timer >= 5.0f)
+        {
+            //return eSceneType::eResult;
+        }
+    }
+
 
     // イベントがなければ現在のシーン（インゲーム）を維持
     return GetNowSceneType();

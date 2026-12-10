@@ -131,6 +131,11 @@ void Mario::UpdateGoal(float delta_second)
 		if (location.y + halfH >= goal_ground_y)
 		{
 			location.y = goal_ground_y - halfH;
+			animation_num = 9; // ポールの一番下に着いたら右から2番目の画像にする
+		}
+		else
+		{
+			animation_num = 8; // 落下中は右から3番目の画像にする
 		}
 
 		// 2. 旗を上から一定の速度で1マスずつ下へ移動させる
@@ -166,6 +171,7 @@ void Mario::UpdateGoal(float delta_second)
 				// ポールの反対側（右側）へ移動し、左を向く
 				location.x = goal_pole_x + collisionWidth * 0.5f;
 				direction = TRUE;
+				animation_num = 9; // ポーズ中も右から2番目の画像を維持
 			}
 		}
 		break;
@@ -184,20 +190,43 @@ void Mario::UpdateGoal(float delta_second)
 		break;
 
 	case Goal_Walk:
+	{
+		const float draw_chip_size = 768.0f / 14.0f;
+
 		// お城に向かって右へ歩く（速度: 120px/秒）
 		location.x += 120.0f * delta_second;
+
+		// 段差から降りられるように重力をかけて下へ落とす
+		velocity.y += gravity * delta_second;
+		location.y += velocity.y * delta_second;
+
+		// 足元が地面（床ブロック）に触れたら着地させる
+		float footLeft = location.x - (collisionWidth / 2.0f) * 0.7f;
+		float footRight = location.x + (collisionWidth / 2.0f) * 0.7f;
+		float footY = location.y + halfH;
+
+		if (CheckStageSolid(footLeft, footY) || CheckStageSolid(footRight, footY))
+		{
+			int gy = static_cast<int>(std::floor(footY / draw_chip_size));
+			location.y = gy * draw_chip_size - halfH;
+			velocity.y = 0.0f;
+		}
+
 		goal_timer += delta_second;
 
-		// 2.0秒歩いたらクリア完了
-		if (goal_timer >= 2.0f)
+		// 2.5秒歩いたらクリア完了（お城に入ってマリオの画像を消す）
+		if (goal_timer >= 2.5f)
 		{
 			is_animation = false;
 			goal_phase = Goal_Clear;
+			image = -1; // マリオの画像を非表示にする
 		}
 		break;
+	}
 
 	case Goal_Clear:
-		// クリア後の待機状態
+		// クリア後の待機状態（非表示を維持）
+		image = -1;
 		break;
 
 	default:
@@ -778,6 +807,7 @@ void Mario::CheckBlockCollision()
 		}
 	}
 
+
 }
 
 void Mario::HitBlock(int gx, int gy)
@@ -820,6 +850,22 @@ void Mario::HitBlock(int gx, int gy)
 
 void Mario::MoveAnimation(float delta_second)
 {
+	// ゴール完了後（お城に入った後）はマリオの画像を消したままにする
+	if (goal_phase == Goal_Clear)
+	{
+		image = -1;
+		return;
+	}
+
+	// ゴール掴まり中（滑り降り・反対側ポーズ中）は専用スプライトを表示する
+	if (goal_phase == Goal_Slide || goal_phase == Goal_Turn)
+	{
+		// UpdateGoalでセットした番号（8または9）に合わせて表示（ちび・デカ・ファイア共通）
+		int idx = (animation_num == 9) ? 8 : 7;
+		image = animation[idx];
+		return;
+	}
+
 	if (!is_animation)
 	{
 		animation_num = 0;
