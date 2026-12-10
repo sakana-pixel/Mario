@@ -113,6 +113,8 @@ private:
 	int se_stepon_handle = -1;                // 敵を踏みつけた時のSEのハンドル
 	int se_superjump_handle = -1;             // スーパー（デカ）マリオのジャンプSEのハンドル
 	int se_touch_handle = -1;                 // 接触・決定など汎用タッチSEのハンドル
+	bool is_goal_se_played = false;
+	float goal_clear_timer = 0.0f;
 
 	// カスタム文字描画関数
 	//void DrawStringCustom(int x, int y, const char* str) const;
