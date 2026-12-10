@@ -74,6 +74,7 @@ Mario::Mario()
 	, animation_time()
 	, animation_num()
 	, state(tibi)
+	, DethState(None)
 	, level(0)
 	, Tibi_a("Mario/mario.png", 9, 1) // 9コマ×1行のスプライトシートを読み込み
 	, Deka_a("Mario/dekamario.png",10,1)
@@ -84,6 +85,7 @@ Mario::Mario()
 	, is_jumptrigger(false)
 	, is_jumpheld(false)
 	, is_dash(false)
+	, is_deth(false)
 	, animation_flag(true)
 {
 
@@ -242,62 +244,69 @@ void Mario::Initialize()
 
 void Mario::Update(float delta_second)
 {
-	// ゴール演出中の場合は専用処理だけを実行して抜ける
-	if (goal_phase != Goal_None)
+	if (is_deth != true)
 	{
-		UpdateGoal(delta_second);
+		// ゴール演出中の場合は専用処理だけを実行して抜ける
+		if (goal_phase != Goal_None)
+		{
+			UpdateGoal(delta_second);
+			UpdateCollision();
+			MoveAnimation(delta_second);
+			return;
+		}
+
+		// 移動前の位置を保存（壁めり込み判定などで使用）
+		previousLocation = location;
+
+		// ユーザー入力の取得と速度計算
+		InputCheck(delta_second);
+
+		// ジャンプ処理
+		Jump(delta_second);
+
+		// 重力による落下速度の加算
+		velocity.y += gravity * delta_second;
+
+		// マリオの変身状態に応じた処理の分岐
+		switch (state)
+		{
+		case tibi:
+			Tibi();
+			break;
+		case deka:
+			Deka();
+			break;
+		case fire:
+			Fire();
+			break;
+		default:
+			break;
+		}
+
+		// 速度を座標に反映（親クラスの移動処理）
+		Movement(delta_second);
+
+		// ブロック判定前に接地フラグを一旦リセット（床に接していればCheckBlockCollision内でtrueに戻る）
+		is_Ground = false;
+
+		// ステージブロックとの当たり判定・押し戻し処理
+		CheckBlockCollision();
+
+		// 当たり判定矩形の座標を更新
 		UpdateCollision();
+
+		if (location.y >= 800)
+		{
+			deth();
+		}
+
+		// 移動アニメーションの更新
 		MoveAnimation(delta_second);
-		return;
-	} 
-
-	// 移動前の位置を保存（壁めり込み判定などで使用）
-	previousLocation = location;
-
-	// ユーザー入力の取得と速度計算
-	InputCheck(delta_second);
-
-	// ジャンプ処理
-	Jump(delta_second);
-
-	// 重力による落下速度の加算
-	velocity.y += gravity * delta_second;
-
-	// マリオの変身状態に応じた処理の分岐
-	switch (state)
-	{
-	case tibi:
-		Tibi();
-		break;
-	case deka:
-		Deka();
-		break;
-	case fire:
-		Fire();
-		break;
-	default:
-		break;
 	}
-
-	// 速度を座標に反映（親クラスの移動処理）
-	Movement(delta_second);
-
-	// ブロック判定前に接地フラグを一旦リセット（床に接していればCheckBlockCollision内でtrueに戻る）
-	is_Ground = false;
-
-	// ステージブロックとの当たり判定・押し戻し処理
-	CheckBlockCollision();
-
-	// 当たり判定矩形の座標を更新
-	UpdateCollision();
-
-	if (location.y >= 768)
+	else if (is_deth == true)
 	{
-		deth();
+		DethAnimation(delta_second);
 	}
-
-	// 移動アニメーションの更新
-	MoveAnimation(delta_second);
 }
 
 void Mario::Finalize()
@@ -399,6 +408,7 @@ void Mario::OnDamage()
 	if (state == tibi)
 	{
 		// 小マリオの状態でダメージを受けた場合、ゲームオーバー処理などを行う
+		deth();
 	}
 	else if (state == deka)
 	{
@@ -416,7 +426,7 @@ void Mario::OnDamage()
 
 bool Mario::deth()
 {
-	return true;
+	return is_deth=true;
 }
 
 void Mario::InputCheck(float delta_second)
@@ -845,6 +855,48 @@ void Mario::MoveAnimation(float delta_second)
 	else if (state == deka || state == fire)
 	{
 		image = animation[deka_frames[animation_num]];
+	}
+}
+
+void Mario::DethAnimation(float delta_second)
+{
+	if (location.y <= 790.0f)
+	{
+		image = animation[6];
+		animation_time += delta_second;
+		switch (DethState)
+		{
+		case 0:
+			if (animation_time >= 1.5f)
+			{
+				DethState = Up;
+			}
+			break;
+		case 1:
+			location.y -= 5.0f;
+			if (location.y <= 486.0f)
+			{
+				animation_time = 0.0f;
+				DethState = Fall;
+			}
+			break;
+		case 2:
+			if (animation_time >= 2.5f)
+			{
+				break;
+			}
+			velocity.y += gravity * delta_second;
+			velocity.x = 0.0f;
+			Movement(delta_second);
+			if (location.y >= 900.0f)
+			{
+				DethState = Dead;
+			}
+			break;
+		default:
+			break;
+		}
+		
 	}
 }
 

@@ -19,6 +19,14 @@ enum eGoalPhase
 	Goal_Clear	// ゴール演出完了
 };
 
+enum eDethState
+{
+	None,
+	Up,
+	Fall,
+	Dead,
+};;
+
 class Mario : public Character
 {
 private:
@@ -30,6 +38,7 @@ private:
 	float animation_time;		//アニメーション時間
 	int animation_num;			//アニメーション番号
 	eState state;				//状態
+	eDethState DethState;		//死亡状態
 	int level;					//マリオのレベル（0:ちび、1:デカ、2:ファイア）
 	float walkAcceleration;		//歩き加速度
 	float dashAcceleration;		//ダッシュ加速度
@@ -61,6 +70,7 @@ private:
 	bool is_jumptrigger;
 	bool is_jumpheld;
 	bool is_dash;
+	bool is_deth;
 	bool animation_flag;
 
 	bool is_hit_hatena = false;							//ハテナブロックを叩いたか
@@ -72,7 +82,6 @@ private:
 	float goal_timer = 0.0f;			// 演出用タイマー
 	bool is_pole_touched_trigger = false; // ポールに掴まった瞬間フラグ（SE再生用）
 
-	// --- ここから追加 ---
 	int goal_pole_gx = -1;				// ポールのXマス番号
 	int goal_flag_gx = -1;				// 旗（eFlag）のXマス番号
 	int goal_flag_gy = -1;				// 現在の旗（eFlag）のYマス番号
@@ -143,6 +152,7 @@ private:
 	void CheckBlockCollision();
 	void HitBlock(int gx, int gy);
 	void MoveAnimation(float delta_second);
+	void DethAnimation(float delta_second);	
 	void UpdateCollision();
 	void Tibi();
 	void Deka();
