@@ -1065,6 +1065,25 @@ void InGameScene::PlayUpdate(float delta_second)
             return;
         }
     }
+    else if (is_underground == true && player != nullptr)
+    {
+        const float draw_under_chip_size = 16.0f / 15.0f;
+        Vector2 p_pos = player->GetLocation();
+
+        //プレイヤーの現在位置を取得
+        int grid_x = static_cast<int>(p_pos.x / draw_under_chip_size);
+        int grid_y = static_cast<int>(p_pos.y / draw_under_chip_size);
+
+        //地上行きの土管に触れているか判定
+        bool on_target_pipe = (grid_x == 646) && ((grid_y >= 638 && grid_y <= 639)||(grid_y>=608&&grid_y<=609));
+
+        //右キーを押したら地上へ
+        if (on_target_pipe && (CheckHitKey(KEY_INPUT_RIGHT)))
+        {
+            ChangeStage();
+            return;
+        }
+    }
     CheckCollision();
 
     // 潰れ終わったクリボー・穴に落ちた敵・取得されたアイテムを削除
@@ -1345,7 +1364,7 @@ void InGameScene::ChangeStage()
         const float draw_chip_size = 768.0f / 14.0f;
         if (player != nullptr)
         {
-            player->SetLocation(Vector2(57.5f * draw_chip_size, 9.0f * draw_chip_size));
+            player->SetLocation(Vector2(163.5f * draw_chip_size, 9.0f * draw_chip_size));
         }
     }
 
