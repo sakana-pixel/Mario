@@ -79,6 +79,7 @@ Mario::Mario()
 	, Tibi_a("Mario/mario.png", 9, 1) // 9コマ×1行のスプライトシートを読み込み
 	, Deka_a("Mario/dekamario.png",10,1)
 	, Fire_a("Mario/faiyamario.png", 9, 1)
+	, PowerUp_animation("Mario/dekamarimation.png",3,1)
 	, animation(Tibi_a)
 	, is_animation(false)
 	, is_Ground(true)
@@ -86,6 +87,7 @@ Mario::Mario()
 	, is_jumpheld(false)
 	, is_dash(false)
 	, is_deth(false)
+	, is_PowerUp(false)
 	, animation_flag(true)
 {
 
@@ -296,6 +298,8 @@ void Mario::Update(float delta_second)
 		// 重力による落下速度の加算
 		velocity.y += gravity * delta_second;
 
+		PowerUpAnimation(delta_second);
+
 		// マリオの変身状態に応じた処理の分岐
 		switch (state)
 		{
@@ -356,6 +360,7 @@ void Mario::OnHitCollisionEnter(Actor* actor)
 		{
 			state = deka; // デカマリオに変身
 			level = 1; // スーパーマリオに変身
+			is_PowerUp = true;
 		}
 	}
 	if (tag == eActorTag::eItem_FireFlower)
@@ -365,11 +370,13 @@ void Mario::OnHitCollisionEnter(Actor* actor)
 		{
 			state = deka;
 			level = 1; // スーパーマリオに変身
+			is_PowerUp = true;
 		}
 		else if (state == deka)
 		{
 			state = fire; // ファイアマリオに変身
 			level = 2; // ファイアマリオに変身
+			is_PowerUp = true;
 		}
 	}
 	if (tag == eActorTag::eItem_SuperStar)
@@ -391,6 +398,11 @@ eActorTag Mario::GetActorTag() const
 Vector2 Mario::GetPreviousLocation() const
 {
 	return previousLocation;
+}
+
+bool Mario::GetPowerUp()
+{
+	return is_PowerUp;
 }
 
 //地面に接地しているかどうかを設定する関数
@@ -455,7 +467,7 @@ void Mario::OnDamage()
 
 bool Mario::deth()
 {
-	return is_deth=true;
+	return is_deth = true;
 }
 
 void Mario::InputCheck(float delta_second)
@@ -904,6 +916,29 @@ void Mario::MoveAnimation(float delta_second)
 	}
 }
 
+void Mario::PowerUpAnimation(float delta_second)
+{
+	if (is_PowerUp == false)
+	{
+		return;
+	}
+
+	animation = PowerUp_animation;
+	PowerUp_animation_time += delta_second;
+
+	if (PowerUp_animation_time >= 0.15f)
+	{
+		PowerUp_animation_time = 0.0f;
+		PowerUp_animation_num++;
+
+		if (PowerUp_animation_num >= 3)
+		{
+			PowerUp_animation_num = 0;
+			is_PowerUp= false;
+		}
+	}
+}
+
 void Mario::DethAnimation(float delta_second)
 {
 	if (location.y <= 790.0f)
@@ -942,7 +977,6 @@ void Mario::DethAnimation(float delta_second)
 		default:
 			break;
 		}
-		
 	}
 }
 

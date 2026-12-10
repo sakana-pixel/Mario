@@ -35,8 +35,11 @@ private:
 	DivSprite Deka_a;	//でかマリオのアニメーション画像
 	DivSprite Fire_a;	//ファイアマリオのアニメーション画像
 	DivSprite animation;		//アニメーション
+	DivSprite PowerUp_animation;	//パワーアップ時のアニメーション
 	float animation_time;		//アニメーション時間
+	float PowerUp_animation_time;	//パワーアップ時のアニメーション時間
 	int animation_num;			//アニメーション番号
+	int PowerUp_animation_num;	//パワーアップ時のアニメーション番号
 	eState state;				//状態
 	eDethState DethState;		//死亡状態
 	int level;					//マリオのレベル（0:ちび、1:デカ、2:ファイア）
@@ -71,6 +74,7 @@ private:
 	bool is_jumpheld;
 	bool is_dash;
 	bool is_deth;
+	bool is_PowerUp;
 	bool animation_flag;
 
 	bool is_hit_hatena = false;							//ハテナブロックを叩いたか
@@ -129,6 +133,7 @@ public:
 	void SetVelocityY(float value);
 	void SetVelocityX(float value);
 	Vector2 GetPreviousLocation() const;
+	bool GetPowerUp();
 
 	void GetCollisionRect(float& left, float& top, float& right, float& bottom) const;		// 当たり判定範囲を取得
 	void OnStompEnemy();		// 敵を踏んだとき
@@ -152,6 +157,7 @@ private:
 	void CheckBlockCollision();
 	void HitBlock(int gx, int gy);
 	void MoveAnimation(float delta_second);
+	void PowerUpAnimation(float delta_second);
 	void DethAnimation(float delta_second);	
 	void UpdateCollision();
 	void Tibi();
