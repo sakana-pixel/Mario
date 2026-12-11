@@ -221,6 +221,7 @@ void Mario::UpdateGoal(float delta_second)
 			goal_timer = 0.0f;
 			direction = FALSE; // 右向き
 			is_animation = true; // 歩きアニメーションON
+			is_goal_walk_trigger = true; // 歩き始めた瞬間を通知！
 		}
 		break;
 

@@ -1245,7 +1245,7 @@ void InGameScene::PlayUpdate(float delta_second)
 // --------------------------------
     if (player != nullptr)
     {
-        // ポールに掴まった瞬間のSE再生とスコア加算
+        // 1. ポールに掴まった瞬間のSE再生とスコア加算
         if (player->ConsumePoleTouch())
         {
             score += 400;
@@ -1258,10 +1258,11 @@ void InGameScene::PlayUpdate(float delta_second)
             }
         }
 
-        // マリオがお城に入った（Goal_Clear）後の演出
-        if (player->IsGoalClear())
+        // 2. ポールを降りてお城へ歩き始めた瞬間にクリアファンファーレ再生
+        if (player->ConsumeGoalWalk())
         {
-            // 1. クリアファンファーレを1回だけ再生
+            if (se_poletouch_handle != -1) { StopSoundMem(se_poletouch_handle); }
+
             if (!is_goal_se_played)
             {
                 if (se_goal_handle != -1)
@@ -1269,13 +1270,50 @@ void InGameScene::PlayUpdate(float delta_second)
                     PlaySoundMem(se_goal_handle, DX_PLAYTYPE_BACK);
                 }
                 is_goal_se_played = true;
+                goal_clear_timer = 0.0f;
+                time_bonus_timer = 0.0f;
             }
+        }
 
-            // 2. ファンファーレが完全に鳴り終わったか判定
-            bool is_se_finished = (se_goal_handle == -1 || CheckSoundMem(se_goal_handle) == 0);
+        // 3. ファンファーレが鳴り始めると同時にタイムボーナス（残り時間カウントダウン）を開始！
+        if (is_goal_se_played)
+        {
+            goal_clear_timer += delta_second;
 
-            // ファンファーレ終了後にお城の旗を出す
-            if (is_se_finished)
+            if (static_cast<int>(time_limit) > 0)
+            {
+                time_bonus_timer += delta_second;
+
+                // 0.015秒ごとに1ずつ減らす（残り時間に応じてスピードを変えたい場合はここを調整）
+                const float count_interval = 0.015f;
+                while (time_bonus_timer >= count_interval && static_cast<int>(time_limit) > 0)
+                {
+                    time_bonus_timer -= count_interval;
+                    time_limit -= 1.0f;
+                    if (time_limit <= 0.0f)
+                    {
+                        time_limit = 0.0f;
+                    }
+                    score += 50; // 1秒（1カウント）につきスコアを50加算
+                }
+            }
+            else
+            {
+                // 小数点以下の端数も綺麗に0にする
+                time_limit = 0.0f;
+            }
+        }
+
+        // 4. マリオがお城に入った（Goal_Clear）後の演出
+        if (player->IsGoalClear())
+        {
+            // 「ファンファーレ再生終了」かつ「残り時間が0になった」のすべてを満たしたか判定
+            bool is_se_finished = (goal_clear_timer >= 1.0f) &&
+                (se_goal_handle == -1 || CheckSoundMem(se_goal_handle) == 0);
+            bool is_time_bonus_finished = (static_cast<int>(time_limit) <= 0);
+
+            // すべて完了後にお城の旗を出す
+            if (is_time_bonus_finished && is_se_finished)
             {
                 // 最初に1回だけお城（eFort）の位置を探して旗の初期座標をセット
                 if (!is_fort_flag_active)
@@ -1302,6 +1340,7 @@ void InGameScene::PlayUpdate(float delta_second)
                         }
                         if (fort_flag_goal_y != 0.0f) break;
                     }
+                    goal_clear_timer = 100.0f; // 旗上昇後の余韻計測用にリセット
                 }
 
                 // お城の旗を目標の高さまで少しずつ上へせり上げる
@@ -1315,17 +1354,15 @@ void InGameScene::PlayUpdate(float delta_second)
                 }
                 else
                 {
-                    // 3. 旗が完全に上がりきってから0.8秒の余韻をおいてリザルトへ遷移
+                    // 5. 旗が完全に上がりきってから0.8秒の余韻をおいてタイトルへ遷移
                     goal_clear_timer += delta_second;
-                    if (goal_clear_timer >= 0.8f)
+                    if (goal_clear_timer >= 100.8f)
                     {
                         ChangeGameState(eGameState::eTitle);
                     }
                 }
             }
         }
-
-
     }
 
     

@@ -109,6 +109,7 @@ private:
 	int goal_flag_gy = -1;				// 現在の旗（eFlag）のYマス番号
 	float goal_flag_y = 0.0f;			// 旗の滑降用Y座標（ワールド座標）
 	int goal_bottom_gy = -1;			// ポール一番下（土台の1つ上）のYマス番号
+	bool is_goal_walk_trigger = false; // お城へ向かって歩き始めた瞬間フラグ（ファンファーレ再生用）
 
 public:
 	Mario();
@@ -132,6 +133,17 @@ public:
 		if (is_pole_touched_trigger)
 		{
 			is_pole_touched_trigger = false;
+			return true;
+		}
+		return false;
+	}
+
+	// お城へ向かって歩き始めた瞬間を1回だけ受け取る（ファンファーレ再生用）
+	bool ConsumeGoalWalk()
+	{
+		if (is_goal_walk_trigger)
+		{
+			is_goal_walk_trigger = false;
 			return true;
 		}
 		return false;

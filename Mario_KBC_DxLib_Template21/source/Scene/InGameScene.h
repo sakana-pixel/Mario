@@ -115,6 +115,7 @@ private:
 	int se_touch_handle = -1;                 // 接触・決定など汎用タッチSEのハンドル
 	bool is_goal_se_played = false;
 	float goal_clear_timer = 0.0f;
+	float time_bonus_timer = 0.0f; // 残り時間→スコア変換用の間隔タイマー
 
 	// お城（砦）から出るクリア旗の演出用
 	int fort_flag_handle = -1;          // お城の旗画像（別画像を使う場合。flagを流用するなら不要）
