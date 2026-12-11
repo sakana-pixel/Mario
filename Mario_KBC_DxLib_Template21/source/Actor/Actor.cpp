@@ -42,6 +42,10 @@ void Actor::Draw(float camera_x) const
 	}
 }
 
+void Actor::DrawAtY(float drawY) const
+{
+	DrawRotaGraphF(location.x, drawY, scale, 0.0, image, TRUE, direction);
+}
 void Actor::Finalize()
 {
 	return;

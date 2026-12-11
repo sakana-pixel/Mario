@@ -77,6 +77,16 @@ private:
 	bool is_PowerUp;
 	bool animation_flag;
 
+	// 無敵時間
+	bool is_invincible;
+	float invincible_time;	
+	float invincible_duration;
+
+	// 被弾アニメーション
+	bool is_damage_animation;
+	float damage_animation_time;
+	eState damage_before_state;
+
 	bool is_hit_hatena = false;							//ハテナブロックを叩いたか
 	Vector2 hatena_spawn_pos = Vector2(0.0f, 0.0f);		//アイテム・コインの出現座標
 
@@ -122,6 +132,7 @@ public:
 	virtual void Initialize() override;
 	virtual void Update(float delta_second) override;
 	virtual void Finalize() override;
+	void Draw() const override;
 
 public:
 	virtual void OnHitCollisionEnter(Actor* actor) override;

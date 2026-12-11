@@ -296,6 +296,13 @@ void Mario::Initialize()
 	collisionWidth = 48.0f;
 	collisionHeight = 64.0f;
 
+	is_invincible = false;
+	invincible_time = 0.0f;
+	invincible_duration = 2.0f;
+
+	is_damage_animation = false;
+	damage_animation_time = 0.0f;
+
 	// 状態フラグ・初期画像設定
 	flag = 0.0f;
 	star_mode = false;
@@ -318,16 +325,42 @@ void Mario::Update(float delta_second)
 		// 移動前の位置を保存（壁めり込み判定などで使用）
 		previousLocation = location;
 
-		// ユーザー入力の取得と速度計算
-		InputCheck(delta_second);
+		if (!is_damage_animation)
+		{
+			// ユーザー入力の取得と速度計算
+			InputCheck(delta_second);
 
-		// ジャンプ処理
-		Jump(delta_second);
+			// ジャンプ処理
+			Jump(delta_second);
+		}
+		else
+		{
+			// 被弾アニメーションの時間を進める
+			damage_animation_time += delta_second;
 
+			// 0.8秒経過したら終了
+			if (damage_animation_time >= 0.8f)
+			{
+				is_damage_animation = false;
+				damage_animation_time = 0.0f;
+			}
+		}
 		// 重力による落下速度の加算
 		velocity.y += gravity * delta_second;
 
 		PowerUpAnimation(delta_second);
+
+		// 無敵時間の管理
+		if (is_invincible)
+		{
+			invincible_time += delta_second;
+
+			if (invincible_time >= invincible_duration)
+			{
+				is_invincible = false;
+				invincible_time = 0.0f;
+			}
+		}
 
 		// マリオの変身状態に応じた処理の分岐
 		switch (state)
@@ -364,6 +397,23 @@ void Mario::Update(float delta_second)
 
 		// 移動アニメーションの更新
 		MoveAnimation(delta_second);
+
+		// 被弾アニメーション
+		if (is_damage_animation)
+		{
+			int frame = static_cast<int>(damage_animation_time / 0.1f) % 2;
+
+			if (damage_before_state == deka)
+			{
+				// デカマリオ ⇔ ちびマリオ
+				image = (frame == 0) ? Deka_a[0] : Tibi_a[0];
+			}
+			else if (damage_before_state == fire)
+			{
+				// ファイアマリオ ⇔ デカマリオ
+				image = (frame == 0) ? Fire_a[0] : Deka_a[0];
+			}
+		}
 	}
 	else if (is_deth == true)
 	{
@@ -374,6 +424,25 @@ void Mario::Update(float delta_second)
 void Mario::Finalize()
 {
 
+}
+
+void Mario::Draw() const
+{
+	float drawY = location.y;
+
+	// デカマリオからちびマリオになった場合
+	if (is_damage_animation &&
+		damage_before_state == deka)
+	{
+		int frame = static_cast<int>(
+			damage_animation_time / 0.1f) % 2;
+
+		if (frame == 0)
+		{
+			drawY -= 32.0f;
+		}
+	}
+	Actor::DrawAtY(drawY);
 }
 
 void Mario::OnHitCollisionEnter(Actor* actor)
@@ -477,21 +546,44 @@ void Mario::OnStompEnemy()
 
 void Mario::OnDamage()
 {
+	if (is_invincible || is_damage_animation)
+	{
+		return;
+	}
+
 	if (state == tibi)
 	{
-		// 小マリオの状態でダメージを受けた場合、ゲームオーバー処理などを行う
 		deth();
+		return;
 	}
-	else if (state == deka)
+
+	// 被弾前の状態と当たり判定の高さを保存
+	damage_before_state = state;
+	float oldHeight = collisionHeight;
+
+	// パワーダウン
+	if (state == deka)
 	{
-		// スーパーマリオの状態でダメージを受けた場合、小マリオに戻る
 		state = tibi;
 	}
 	else if (state == fire)
 	{
-		// ファイアマリオの状態でダメージを受けた場合、スーパーマリオに戻る
 		state = deka;
 	}
+
+	// 高さの変化分だけY座標を補正
+	float newHeight = (state == tibi) ? 64.0f : 128.0f;
+	location.y += (oldHeight - newHeight) / 2.0f;
+
+	// 被弾アニメーション開始
+	is_damage_animation = true;
+	damage_animation_time = 0.0f;
+
+	is_invincible = true;
+	invincible_time = 0.0f;
+	invincible_duration = 2.0f;
+
+	velocity.x = 0.0f;
 }
 
 bool Mario::deth()
@@ -981,16 +1073,16 @@ void Mario::PowerUpAnimation(float delta_second)
 	if (state == deka)
 	{
 		animation = PowerUp_fire_animation;
-		const int PowerUp_frames[7] = { 0, 1, 0, 1, 2, 1, 2 };
+		const int PowerUp_fire_frames[8] = { 0,9,18,27 ,0,9,18,27 };
 
 		PowerUp_animation_time += delta_second;
 
 		if (PowerUp_animation_time >= 0.15f)
 		{
 			PowerUp_animation_time = 0.0f;
-			PowerUp_animation_num++;
+			PowerUp_animation_num ++;
 
-			if (PowerUp_animation_num >= 7)
+			if (PowerUp_animation_num >= 8)
 			{
 				PowerUp_animation_num = 0;
 				is_PowerUp = false;
@@ -998,7 +1090,7 @@ void Mario::PowerUpAnimation(float delta_second)
 				state = fire;
 			}
 		}
-		image = animation[PowerUp_frames[PowerUp_animation_num]];
+		image = animation[PowerUp_fire_frames[PowerUp_animation_num]];
 	}
 }
 
