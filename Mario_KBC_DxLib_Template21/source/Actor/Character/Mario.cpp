@@ -8,8 +8,11 @@
 
 #include "Mario.h"
 #include "../../File/AssetContainer.h"
+
 #include "../../File/stageData.h"
 #include "../../Input/InputManager.h"
+
+
 
 //マリオが通れるパネルかどうかを判定する関数(trueなら通れない、falseなら通れる)
 static bool IsSolidPanel(ePanelID id)
@@ -122,6 +125,8 @@ Mario::Mario()
 	, is_deth(false)
 	, is_PowerUp(false)
 	, animation_flag(true)
+	,se_block_handle(-1)
+	, se_blockbreak_handle(-1)
 {
 
 }
@@ -311,6 +316,9 @@ void Mario::Initialize()
 	flag = 0.0f;
 	star_mode = false;
 	image = animation[0];
+
+	se_block_handle = container->GetSound("SE_Block.wav");// ブロックを叩いた時のSEのハンドル
+	se_blockbreak_handle = AssetContainer::Get()->GetSound("SE_BlockBreak.wav");// ブロック破壊SEのハンドル
 }
 
 void Mario::Update(float delta_second)
@@ -977,6 +985,9 @@ void Mario::HitBlock(int gx, int gy)
 		(map[gy][gx] == ePanelID::eBlock && gx == 100)||
 		(map[gy][gx]==ePanelID::eHiddenBlock);
 
+	//スター入り以外のレンガたち
+	bool renga = (map[gy][gx] == ePanelID::eBlock)&&(gx!=100);
+
 	if (is_item_block)
 	{
 		// 1. 叩き済みブロック（ekaraBlock）へ変更する
@@ -993,6 +1004,37 @@ void Mario::HitBlock(int gx, int gy)
 			hatena_spawn_pos.y = gy * draw_chip_size;
 			is_hit_hatena = true;
 		}
+	}
+
+	if (renga)
+	{
+		if (state == deka || state == fire)
+		{
+			//Skyに変更する（消す）
+			Vector2 stagePos(
+				gx * StageData::CHIP_SIZE + StageData::STAGE_OFFSET.x + 1.0f,
+				gy * StageData::CHIP_SIZE + StageData::STAGE_OFFSET.y + 1.0f
+			);
+			StageData::Get()->SetPanelData(ePanelID::eSky, stagePos, 1, 1);
+
+			//破壊したブロックの中心ワールド座標を記録
+			broken_block_pos.x = (gx + 0.5f) * draw_chip_size;
+			broken_block_pos.y = (gy + 0.5f) * draw_chip_size;
+			is_block_broken = true;
+
+			if (se_blockbreak_handle!=-1)
+			{
+				PlaySoundMem(se_blockbreak_handle, DX_PLAYTYPE_BACK);
+			}
+		}
+		else
+		{
+			if (se_block_handle != -1)
+			{
+				PlaySoundMem(se_block_handle, DX_PLAYTYPE_BACK);
+			}
+		}
+
 	}
 }
 

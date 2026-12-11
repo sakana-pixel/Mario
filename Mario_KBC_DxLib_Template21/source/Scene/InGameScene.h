@@ -59,6 +59,7 @@ private:
 	int yokodokan_fork_down;//横向き土管分かれ道・下
 	int yokodokan_pipe_up;//横向き土管パイプ・上
 	int yokodokan_pipe_down;//横向き土管パイプ・下
+	int block_piece = -1;//ブロックの破片
 
 	int cloud0, cloud1, cloud2, cloud3, cloud4, cloud5;//雲画像達
 	int ha0, ha1, ha2;//葉っぱ画像達
@@ -119,7 +120,18 @@ private:
 	//void DrawStringCustom(int x, int y, const char* str) const;
 	void DrawStringCustom(int x, int y, const char* str, double scale = 2.0, int charWidth = 32) const;
 
-public:
+	struct BlockPiece
+	{
+		Vector2 pos;
+		Vector2 vel;
+		double angle;
+		double rot_vel;
+	};
+
+	std::vector<BlockPiece> block_pieces;
+	
+
+public:                                              
 	InGameScene();
 	virtual ~InGameScene();
 	static int stock;

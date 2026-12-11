@@ -78,6 +78,9 @@ private:
 	bool is_PowerUp;
 	bool animation_flag;
 
+	int se_block_handle;                 // ブロックを叩いた時のSEのハンドル
+	int se_blockbreak_handle;            // ブロック破壊SEのハンドル
+
 	// 無敵時間
 	bool is_invincible;
 	float invincible_time;
@@ -89,7 +92,9 @@ private:
 	eState damage_before_state;
 
 	bool is_hit_hatena = false;							//ハテナブロックを叩いたか
+	bool is_block_broken = false;//ブロックを壊したか
 	Vector2 hatena_spawn_pos = Vector2(0.0f, 0.0f);		//アイテム・コインの出現座標
+	Vector2 broken_block_pos = Vector2(0.0f, 0.0f);//破片の出現座標
 
 	// ファイヤーボール発射用
 	bool is_fire_trigger = false;
@@ -111,6 +116,8 @@ private:
 public:
 	Mario();
 	virtual ~Mario();
+
+
 
 	// ゴール演出の開始（ポールに接触したときに呼ぶ）
 	void StartGoal(float poleX, float groundY);
@@ -180,6 +187,18 @@ public:
 		{
 			is_hit_hatena = false;
 			outPos = hatena_spawn_pos;
+			return true;
+		}
+		return false;
+	}
+
+	//レンガブロックを叩いたか確認し、出現座標を受け取る
+	bool ConsumeBlockBreak(Vector2& outPos)
+	{
+		if (is_block_broken)
+		{
+			is_block_broken = false;
+			outPos = broken_block_pos;
 			return true;
 		}
 		return false;

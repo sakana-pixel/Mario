@@ -36,6 +36,7 @@ enum class ePanelID : unsigned char
 	ePipe_up,//横向き土管パイプ・上
 	ePipe_down,//横向き土管パイプ・下
 	ekara_block,
+	eSky//空画像、何もない
 };
 
 /// <summary>

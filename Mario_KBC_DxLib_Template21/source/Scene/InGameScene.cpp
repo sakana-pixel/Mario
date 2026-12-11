@@ -122,6 +122,8 @@ void InGameScene::Initialize()
 
     sky = AssetContainer::Get()->GetImages("sora.png");
 
+    block_piece = AssetContainer::Get()->GetImages("Block/bloak_1.png");
+
     // UIアセット（AssetContainer経由で "assets/Images/" + "UI/..."）
     nameMarioSprite = new Sprite("UI/name_mario.png");
     worldSprite = new Sprite("UI/world.png");
@@ -169,7 +171,7 @@ void InGameScene::Initialize()
     se_star_handle = AssetContainer::Get()->GetSound("SE_Star.wav");                  // スターのBGM・SEのハンドル
     se_stepon_handle = AssetContainer::Get()->GetSound("SE_StepOn.wav");                // 敵を踏みつけた時のSEのハンドル
     se_superjump_handle = AssetContainer::Get()->GetSound("SE_SuperJump.wav");             // スーパー（デカ）マリオのジャンプSEのハンドル
-    se_touch_handle = AssetContainer::Get()->GetSound("SE_Touch.wav");                 // 接触・決定など汎用タッチSEのハンドル
+    se_touch_handle = AssetContainer::Get()->GetSound("SE_Touch.wav");// 接触・決定など汎用タッチSEのハンドル
 
 }
 
@@ -211,6 +213,7 @@ eSceneType InGameScene::Update(float delta_second)
     Vector2 coinPos;
     if (player != nullptr && player->ConsumeHatenaHit(coinPos))
     {
+
         const float draw_chip_size = 768.0f / 14.0f;
 
         // ★coinPos が多少ズレていても、その位置が含まれるマス番号 (gx, gy) を特定し、
@@ -264,6 +267,17 @@ eSceneType InGameScene::Update(float delta_second)
             score += 200;
             PlaySoundMem(coin_se_handle, DX_PLAYTYPE_BACK);
         }
+    }
+
+    Vector2 breakPos;
+    if (player != nullptr && player->ConsumeBlockBreak(breakPos))
+    {
+        //4方向に飛び散らせる
+        const float offset = 12.0f;
+        block_pieces.push_back({ Vector2(breakPos.x - offset,breakPos.y - offset),Vector2(-140.0f,-480.0f),0.0,-8.0 });
+        block_pieces.push_back({ Vector2(breakPos.x - offset,breakPos.y - offset),Vector2(140.0f,-480.0f),0.0,8.0 });
+        block_pieces.push_back({ Vector2(breakPos.x - offset,breakPos.y - offset),Vector2(-110.0f,-320.0f),0.0,-8.0 });
+        block_pieces.push_back({ Vector2(breakPos.x - offset,breakPos.y - offset),Vector2(110.0f,-320.0f),0.0,8.0 });
     }
 
     Vector2 firePos;
@@ -620,6 +634,10 @@ void InGameScene::Draw() const
                 Stage_handle = kara_block;
                 break;
 
+            case ePanelID::eSky:
+                Stage_handle = sky;
+                break;
+
             default:
                 Stage_handle = floor;
                 break;
@@ -668,6 +686,17 @@ void InGameScene::Draw() const
             continue; // すでにステージより奥に描画済みなのでスキップ
         }
         actor->Draw(camera_x);
+    }
+
+    //ブロックの破片描画
+    if (block_piece != -1)
+    {
+        for (const auto& piece : block_pieces)
+        {
+            int drawX = static_cast<int>(piece.pos.x - camera_x);
+            int drawY = static_cast<int>(piece.pos.y);
+            DrawRotaGraph(drawX, drawY, 2.0, piece.angle, block_piece, TRUE);
+        }
     }
 
     // MARIO & スコア (X: 200 -> 250, Y: 60/95 -> 30/60)
@@ -1221,7 +1250,24 @@ void InGameScene::PlayUpdate(float delta_second)
         }
     }
 
-    
+    //ブロック破片の移動・回転
+    for (auto it = block_pieces.begin();it != block_pieces.end();)
+    {
+        it->vel.y += 1400.0f * delta_second;
+        it->pos.x += it->vel.x * delta_second;
+        it->pos.y += it->vel.y * delta_second;
+        it->angle += it->rot_vel * delta_second;
+
+        //画面外に行ったら消す
+        if (it->pos.y > 820.0f)
+        {
+            it = block_pieces.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
 }
 
 void InGameScene::CheckCollision()
