@@ -22,6 +22,7 @@ private:
 		ePlay,//待機
 		ePause,//遊ぶ
 		eResult,//リザルト遷移
+		eTitle,
 	};
 
 private:
@@ -115,6 +116,13 @@ private:
 	int se_touch_handle = -1;                 // 接触・決定など汎用タッチSEのハンドル
 	bool is_goal_se_played = false;
 	float goal_clear_timer = 0.0f;
+	float time_bonus_timer = 0.0f; // 残り時間→スコア変換用の間隔タイマー
+
+	// お城（砦）から出るクリア旗の演出用
+	int fort_flag_handle = -1;          // お城の旗画像（別画像を使う場合。flagを流用するなら不要）
+	bool is_fort_flag_active = false;   // お城の旗が出現開始したか
+	Vector2 fort_flag_pos;              // お城の旗の現在座標（ワールド座標）
+	float fort_flag_goal_y = 0.0f;      // 旗が上がりきる目標Y座標
 
 	// カスタム文字描画関数
 	//void DrawStringCustom(int x, int y, const char* str) const;

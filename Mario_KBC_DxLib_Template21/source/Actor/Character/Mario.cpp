@@ -226,6 +226,7 @@ void Mario::UpdateGoal(float delta_second)
 			goal_timer = 0.0f;
 			direction = FALSE; // 右向き
 			is_animation = true; // 歩きアニメーションON
+			is_goal_walk_trigger = true; // 歩き始めた瞬間を通知！
 		}
 		break;
 
@@ -844,40 +845,90 @@ void Mario::CheckBlockCollision()
 	}
 
 	// --------------------------------
-	// 頭上のブロックとの当たり判定
+	// 頭上のブロックとの当たり判定（隠しブロック対応）
 	// --------------------------------
-
 	else if (velocity.y < 0.0f)
 	{
 		float headLeft = location.x - halfW * 0.7f;
 		float headRight = location.x + halfW * 0.7f;
+		float previousTop = previousLocation.y - halfH;
 
-		if (CheckBlockSolid(headLeft, top) ||
-			CheckBlockSolid(headRight, top))
+		const auto& map = StageData::Get()->GetAll();
+		int gy = static_cast<int>(std::floor(top / draw_chip_size));
+		int gxLeft = static_cast<int>(std::floor(headLeft / draw_chip_size));
+		int gxRight = static_cast<int>(std::floor(headRight / draw_chip_size));
+
+		// 左頭上・右頭上がそれぞれ隠しブロックかどうかを判定
+		bool hiddenLeft = (gy >= 0 && gy < static_cast<int>(map.size()) &&
+			gxLeft >= 0 && gxLeft < static_cast<int>(map[gy].size()) &&
+			map[gy][gxLeft] == ePanelID::eHiddenBlock);
+
+		bool hiddenRight = (gy >= 0 && gy < static_cast<int>(map.size()) &&
+			gxRight >= 0 && gxRight < static_cast<int>(map[gy].size()) &&
+			map[gy][gxRight] == ePanelID::eHiddenBlock);
+
+		bool hitLeft = CheckBlockSolid(headLeft, top) || hiddenLeft;
+		bool hitRight = CheckBlockSolid(headRight, top) || hiddenRight;
+
+		if (hitLeft || hitRight)
 		{
-			int gy = static_cast<int>(std::floor(top / draw_chip_size));
-			location.y = (gy + 1) * draw_chip_size + halfH;
-			velocity.y = 0.0f;
+			float blockBottom = (gy + 1) * draw_chip_size;
 
-			//当たったX座標のマス番号を特定
-			int HitGx = -1;
-			if (CheckBlockSolid(headLeft, top))
-			{
-				HitGx = static_cast<int>(std::floor(headLeft / draw_chip_size));
-			}
-			else
-			{
-				HitGx = static_cast<int>(std::floor(headRight / draw_chip_size));
-			}
+			// 当たったX座標のマス番号を特定
+			int HitGx = hitLeft ? gxLeft : gxRight;
+			bool isTargetHidden = hitLeft ? hiddenLeft : hiddenRight;
 
-			//ブロックを叩いたときの処理
-			HitBlock(HitGx,gy);
+			// 隠しブロックの場合は「下から突き上げたとき（前フレームの頭がブロック底面より下）」だけ反応させる
+			if (!isTargetHidden || previousTop >= blockBottom - 2.0f)
+			{
+				location.y = blockBottom + halfH;
+				velocity.y = 0.0f;
+
+				// ブロックを叩いたときの処理
+				HitBlock(HitGx, gy);
+			}
 		}
 	}
 
+
 	// --------------------------------
-// ゴールポールとの接触判定
-// --------------------------------
+	// ステージ上のコイン（ePanelID::eCoin）との接触判定
+	// --------------------------------
+	{
+		const auto& map = StageData::Get()->GetAll();
+
+		float left = location.x - halfW;
+		float right = location.x + halfW;
+		float checkTop = location.y - halfH;
+		float checkBottom = location.y + halfH;
+
+		int gxStart = static_cast<int>(std::floor(left / draw_chip_size));
+		int gxEnd = static_cast<int>(std::floor(right / draw_chip_size));
+		int gyStart = static_cast<int>(std::floor(checkTop / draw_chip_size));
+		int gyEnd = static_cast<int>(std::floor(checkBottom / draw_chip_size));
+
+		for (int gy = gyStart; gy <= gyEnd; gy++)
+		{
+			if (gy < 0 || gy >= static_cast<int>(map.size())) continue;
+
+			for (int gx = gxStart; gx <= gxEnd; gx++)
+			{
+				if (gx < 0 || gx >= static_cast<int>(map[gy].size())) continue;
+
+				if (map[gy][gx] == ePanelID::eCoin)
+				{
+					// コインのマスを空白（eNone）に変えて消す
+					StageData::Get()->ChangePanel(gx, gy, ePanelID::eNone);
+					collected_coin_count++;
+				}
+			}
+		}
+	}
+
+
+	// --------------------------------
+	// ゴールポールとの接触判定
+	// --------------------------------
 	if (goal_phase == Goal_None)
 	{
 		const auto& map = StageData::Get()->GetAll();
@@ -980,10 +1031,38 @@ void Mario::HitBlock(int gx, int gy)
 		return;
 	}
 
-	// ★ハテナブロック、または隠しブロック、そしてアイテム入りのレンガブロック（gx == 100 のスター）を叩いた場合
+	// ★連続コインブロック（10コインブロック：gx == 93 または 94 のレンガ）の場合
+	if (map[gy][gx] == ePanelID::eBlock && (gx == 93 || gx == 94))
+	{
+		if (multi_coin_left > 0)
+		{
+			multi_coin_left--; // 残り枚数を1減らす
+
+			// 最後の1枚（残り0枚）になったときだけ空ブロック（ekaraBlock）に変える
+			if (multi_coin_left <= 0)
+			{
+				Vector2 stagePos(
+					gx * StageData::CHIP_SIZE + StageData::STAGE_OFFSET.x + 1.0f,
+					gy * StageData::CHIP_SIZE + StageData::STAGE_OFFSET.y + 1.0f
+				);
+				StageData::Get()->SetPanelData(ePanelID::ekaraBlock, stagePos, 1, 1);
+			}
+
+			// コイン出現座標をセットして InGameScene に通知
+			if (!is_hit_hatena)
+			{
+				hatena_spawn_pos.x = gx * draw_chip_size + (draw_chip_size - 40.0f) / 2.0f;
+				hatena_spawn_pos.y = gy * draw_chip_size;
+				is_hit_hatena = true;
+			}
+		}
+		return;
+	}
+
+	// ★ハテナブロック、隠しブロック、アイテム入りのレンガブロック（gx == 100 のスター）を叩いた場合
 	bool is_item_block = (map[gy][gx] == ePanelID::eHatena) ||
-		(map[gy][gx] == ePanelID::eBlock && gx == 100)||
-		(map[gy][gx]==ePanelID::eHiddenBlock);
+		(map[gy][gx] == ePanelID::eBlock && gx == 100) ||
+		(map[gy][gx] == ePanelID::eHiddenBlock);
 
 	//スター入り以外のレンガたち
 	bool renga = (map[gy][gx] == ePanelID::eBlock)&&(gx!=100);

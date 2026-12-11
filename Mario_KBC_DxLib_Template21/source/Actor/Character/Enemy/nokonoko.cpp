@@ -1,5 +1,5 @@
 ﻿#include "nokonoko.h"
-#include "../../../File/StageData.h" // ※環境に合わせてパスを調整してください
+#include "../../../File/StageData.h"
 #include <DxLib.h>
 
 #define D_GRAVITY 1000.0f
@@ -77,6 +77,7 @@ void Nokonoko::Initialize()
 	speed = walk_speed;
 	radius = 10.0f;
 	direction = FALSE; // 左向き
+	actor_state = eActorState::eActive;
 
 	walk_animation = new DivSprite("Enemy/nokonoko.png", 2, 1);
 	shell_animation = new DivSprite("Enemy/nokonoko_revival.png", 2, 1);
@@ -97,6 +98,23 @@ void Nokonoko::Initialize()
 
 void Nokonoko::Update(float delta_second)
 {
+	if (actor_state == eActorState::eDead) return;
+
+	// ★追加：吹っ飛び中は床や壁の当たり判定を無視して放物線で落下する
+	if (state == eNokonokoState::eBlownAway)
+	{
+		velocity.y += D_GRAVITY * delta_second;
+		location.x += velocity.x * delta_second;
+		location.y += velocity.y * delta_second;
+
+		// 画面下へ完全に落ちたら死亡状態にする
+		if (location.y > 768.0f + 120.0f)
+		{
+			actor_state = eActorState::eDead;
+		}
+		return;
+	}
+
 	// 状態に応じたスピード設定
 	if (state == eNokonokoState::eWalk)
 	{
@@ -123,7 +141,6 @@ void Nokonoko::Update(float delta_second)
 
 	if (speed > 0.0f)
 	{
-		// 床ブロックに誤反応しないよう、体の中心〜少し上あたりで壁をチェックする
 		float check_top = location.y - half_h * 0.3f;
 		float check_bottom = location.y + half_h * 0.2f;
 
@@ -193,7 +210,6 @@ void Nokonoko::Update(float delta_second)
 			if (walk_animation != nullptr)
 			{
 				image = (*walk_animation)[0];
-				// 甲羅から歩行に戻って背が高くなる分、床にめり込まないよう上に補正
 				int new_w = 0, new_h = 0;
 				GetGraphSize(image, &new_w, &new_h);
 				float new_half_h = (new_h * 0.5f) * static_cast<float>(scale);
@@ -229,6 +245,28 @@ void Nokonoko::Update(float delta_second)
 	}
 }
 
+void Nokonoko::Draw(float camera_x) const
+{
+	if (actor_state == eActorState::eDead) return;
+
+	// ★追加：吹っ飛び中は甲羅を上下逆さま（180度回転）にして描画する
+	if (state == eNokonokoState::eBlownAway)
+	{
+		DrawRotaGraph(
+			static_cast<int>(location.x - camera_x),
+			static_cast<int>(location.y),
+			scale,
+			3.14159265, // 180度回転（上下反転）
+			image,
+			TRUE,
+			direction
+		);
+		return;
+	}
+
+	Character::Draw(camera_x);
+}
+
 void Nokonoko::Finalize()
 {
 	if (walk_animation != nullptr)
@@ -248,14 +286,36 @@ eActorTag Nokonoko::GetActorTag() const
 	return eActorTag::eEnemy;
 }
 
+void Nokonoko::BlowAway(float dir)
+{
+	if (state == eNokonokoState::eBlownAway) return;
+
+	state = eNokonokoState::eBlownAway;
+	// 甲羅の画像に切り替え
+	if (shell_animation != nullptr)
+	{
+		image = (*shell_animation)[0];
+	}
+	// 少し上と横にピョンと跳ねさせる
+	velocity.x = (dir >= 0.0f ? 1.0f : -1.0f) * 120.0f;
+	velocity.y = -350.0f;
+}
+
 void Nokonoko::OnHitCollisionEnter(Actor* actor)
 {
-	if (actor == nullptr) return;
+	if (actor == nullptr || actor_state == eActorState::eDead || state == eNokonokoState::eBlownAway) return;
+
+	// ★変更：即消滅ではなく、飛んできた方向に吹っ飛ばす
+	if (actor->GetActorTag() == eActorTag::eFireBall)
+	{
+		float dir = (location.x >= actor->GetLocation().x) ? 1.0f : -1.0f;
+		BlowAway(dir);
+		return;
+	}
 
 	eActorTag tag = actor->GetActorTag();
 	if (tag == eActorTag::eWall || tag == eActorTag::eEnemy)
 	{
-		// 甲羅滑走中（eShellSpin）は反転せず突き進むようにするなら != eShellSpin を条件にする
 		if (state != eNokonokoState::eShellSpin)
 		{
 			move_direction *= -1;
@@ -266,6 +326,8 @@ void Nokonoko::OnHitCollisionEnter(Actor* actor)
 
 void Nokonoko::OnStomped(float player_x)
 {
+	if (actor_state == eActorState::eDead || state == eNokonokoState::eBlownAway) return;
+
 	if (state == eNokonokoState::eWalk)
 	{
 		state = eNokonokoState::eShellStop;

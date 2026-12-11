@@ -75,7 +75,7 @@ eSceneType TitleScene::Update(float delta_second)
         InputManager::GetButtonState(XINPUT_BUTTON_A) == eInputState::ePressed ||
         InputManager::GetButtonState(XINPUT_BUTTON_START) == eInputState::ePressed)
     {
-        return eSceneType::eInGame;
+        return eSceneType::eResult;
     }
 
     return GetNowSceneType();

@@ -38,6 +38,7 @@ void ResultScene::Initialize()
     stock = InGameScene::stock;
     score = InGameScene::score;
     time = 10.0f;
+    transition_timer = 0.0f;
 
     // 背景・マリオ・キノコ
     marioSprite = new DivSprite("Mario/mario.png", 9, 1);
@@ -93,6 +94,18 @@ void ResultScene::DrawStringCustom(int x, int y, const char* str, double scale, 
 
 eSceneType ResultScene::Update(float delta_second)
 {
+    // 残機がまだ残っている場合（タイトルからの開始時、またはミス後の再開時）
+    if (InGameScene::stock > 0)
+    {
+        transition_timer += delta_second;
+
+        // 2.5秒経過したら自動的にインゲーム画面へ遷移する
+        if (transition_timer >= 2.5f)
+        {
+            return eSceneType::eInGame;
+        }
+    }
+
     // タイトル画面へ戻る操作（Rキー / STARTボタン）
     if (InputManager::GetKeyState(KEY_INPUT_R) == eInputState::ePressed ||
         InputManager::GetButtonState(XINPUT_BUTTON_START) == eInputState::ePressed)
@@ -103,12 +116,6 @@ eSceneType ResultScene::Update(float delta_second)
         InGameScene::coin_count = 0;
 
         return eSceneType::eTitle;
-    }
-    // 残機がまだ残っている場合のみ、ステージ再開（Pキー / Aボタン）を許可
-    else if (stock > 0 && (InputManager::GetKeyState(KEY_INPUT_P) == eInputState::ePressed ||
-        InputManager::GetButtonState(XINPUT_BUTTON_A) == eInputState::ePressed))
-    {
-        return eSceneType::eInGame;
     }
 
     // イベントがなければ現在のシーン（リザルト）を維持
