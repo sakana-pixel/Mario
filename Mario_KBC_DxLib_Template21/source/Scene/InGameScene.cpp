@@ -2,6 +2,7 @@
 #include"../File/AssetContainer.h"
 #include"../File/StageData.h"
 #include"../Input/InputManager.h"
+#include"../Actor/Actor.h"
 
 #include"../Actor/Character/Mario.h"
 #include"../Actor/Character/Enemy/kuribo-.h"
@@ -1174,6 +1175,8 @@ void InGameScene::PlayUpdate(float delta_second)
             ++it;
         }
     }
+
+    
 }
 
 void InGameScene::CheckCollision()

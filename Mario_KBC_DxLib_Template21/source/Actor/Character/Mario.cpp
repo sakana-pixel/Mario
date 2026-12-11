@@ -69,6 +69,33 @@ static bool CheckStageSolid(float wx, float wy)
 	return IsSolidPanel(map[gy][gx]);
 }
 
+static bool CheckBlockSolid(float wx, float wy)
+{
+	
+	const float draw_chip_size = 768.0f / 14.0f;
+	int gx = static_cast<int>(wx / draw_chip_size);
+	int gy = static_cast<int>(wy / draw_chip_size);
+
+	//マップの範囲外なら当たり判定ナシ
+	if (gy < 0 || gy >= 14 || gx < 0)
+	{
+		return false;
+	}
+
+	//ステージの二次元配列を取得
+	const auto& map = StageData::Get()->GetAll();
+	//配列のインデックス範囲外アクセス防止
+	if (gy >= static_cast<int>(map.size()) || gx >= static_cast<int>(map[gy].size()))
+	{
+		return false;
+	}
+
+	//該当マスのパネルIDを取得
+	ePanelID id = map[gy][gx];
+	//通常のブロックか、隠しブロックなら当たり判定あり
+	return IsSolidPanel(id) || (id == ePanelID::eHiddenBlock);
+}
+
 Mario::Mario()
 	: Character()
 	, animation_time()
@@ -710,8 +737,8 @@ void Mario::CheckBlockCollision()
 		float headLeft = location.x - halfW * 0.7f;
 		float headRight = location.x + halfW * 0.7f;
 
-		if (CheckStageSolid(headLeft, top) ||
-			CheckStageSolid(headRight, top))
+		if (CheckBlockSolid(headLeft, top) ||
+			CheckBlockSolid(headRight, top))
 		{
 			int gy = static_cast<int>(std::floor(top / draw_chip_size));
 			location.y = (gy + 1) * draw_chip_size + halfH;
@@ -719,7 +746,7 @@ void Mario::CheckBlockCollision()
 
 			//当たったX座標のマス番号を特定
 			int HitGx = -1;
-			if (CheckStageSolid(headLeft, top))
+			if (CheckBlockSolid(headLeft, top))
 			{
 				HitGx = static_cast<int>(std::floor(headLeft / draw_chip_size));
 			}
