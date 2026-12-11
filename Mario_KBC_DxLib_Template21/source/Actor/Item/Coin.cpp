@@ -19,7 +19,7 @@ Coin::Coin()
 void Coin::Initialize()
 {
     // InGameScene と同じ存在するコイン画像パスを指定
-    imageHandle = AssetContainer::Get()->GetImages("UI/uicoin_1.png");
+    imageHandle = AssetContainer::Get()->GetImages("Item/coin.png");
 }
 
 // パターン1：ステージ上に浮いているコインとして配置
@@ -90,14 +90,29 @@ void Coin::Draw(float camera_x) const
     int x1 = static_cast<int>(location.x - camera_x);
     int y1 = static_cast<int>(location.y);
 
-    // 16x16の1コマを切り抜きつつ、drawSize(40x40)に拡大して描画
-    DrawRectExtendGraph(
-        x1, y1,                                     // 描画先の左上座標
-        x1 + drawSize, y1 + drawSize,               // 描画先の右下座標
-        currentFrame * width, 0,                    // 画像内の切り抜き開始座標 (X, Y)
-        width, height,                              // 切り抜く元サイズ (16, 16)
-        imageHandle, TRUE
-    );
+    // 画像全体のサイズを取得し、1枚絵か複数コマ（スプライトシート）かを自動判別する
+    int texW = 0, texH = 0;
+    GetGraphSize(imageHandle, &texW, &texH);
+
+    if (texW > texH && texH > 0)
+    {
+        // 横並びの複数コマ画像（1コマの幅＝高さとみなして切り抜き描画）
+        int frameCount = texW / texH;
+        int frame = (frameCount > 0) ? (currentFrame % frameCount) : 0;
+
+        DrawRectExtendGraph(
+            x1, y1,                                     // 描画先の左上座標
+            x1 + drawSize, y1 + drawSize,               // 描画先の右下座標
+            frame * texH, 0,                            // 画像内の切り抜き開始座標 (X, Y)
+            texH, texH,                                 // 切り抜く元サイズ
+            imageHandle, TRUE
+        );
+    }
+    else
+    {
+        // 1枚絵（アニメーションなし）の場合はそのまま全体を描画
+        DrawExtendGraph(x1, y1, x1 + drawSize, y1 + drawSize, imageHandle, TRUE);
+    }
 }
 
 void Coin::OnHitCollisionEnter(Actor* actor)
