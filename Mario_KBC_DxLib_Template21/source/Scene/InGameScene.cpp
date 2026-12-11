@@ -1269,7 +1269,6 @@ void InGameScene::PlayUpdate(float delta_second)
         }
     }
 
-<<<<<<< HEAD
     //ブロック破片の移動・回転
     for (auto it = block_pieces.begin();it != block_pieces.end();)
     {
@@ -1288,7 +1287,6 @@ void InGameScene::PlayUpdate(float delta_second)
             ++it;
         }
     }
-=======
     // --------------------------------
 // ゴール演出＆お城の旗の更新
 // --------------------------------
@@ -1415,7 +1413,6 @@ void InGameScene::PlayUpdate(float delta_second)
     }
 
     
->>>>>>> 6624bd2fc6b33d9da312f187730a3aac7b73f893
 }
 
 void InGameScene::CheckCollision()

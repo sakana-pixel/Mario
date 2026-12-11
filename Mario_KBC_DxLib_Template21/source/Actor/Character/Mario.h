@@ -92,15 +92,11 @@ private:
 	eState damage_before_state;
 
 	bool is_hit_hatena = false;							//ハテナブロックを叩いたか
-<<<<<<< HEAD
 	bool is_block_broken = false;//ブロックを壊したか
 	Vector2 hatena_spawn_pos = Vector2(0.0f, 0.0f);		//アイテム・コインの出現座標
 	Vector2 broken_block_pos = Vector2(0.0f, 0.0f);//破片の出現座標
-=======
 	int collected_coin_count = 0;						//取得したマップ上のコイン枚数
-	Vector2 hatena_spawn_pos = Vector2(0.0f, 0.0f);		//アイテム・コインの出現座標
 	int multi_coin_left = 10;							//10コインブロックの残り枚数
->>>>>>> 6624bd2fc6b33d9da312f187730a3aac7b73f893
 
 	// ファイヤーボール発射用
 	bool is_fire_trigger = false;
