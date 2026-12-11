@@ -97,6 +97,8 @@ void InGameScene::Initialize()
     pole_top = AssetContainer::Get()->GetImages("pole.png");
     flag = AssetContainer::Get()->GetImages("flag.png");
     fort = AssetContainer::Get()->GetImages("siro1.png");
+    fort_flag_handle = AssetContainer::Get()->GetImages("flag_siro.png");
+    is_fort_flag_active = false;
 
     hatena = new DivSprite("Block/hatena.png", 4, 1);
     //coin = new DivSprite("UI/uicoin_1.png", 4, 1);
@@ -177,6 +179,12 @@ eSceneType InGameScene::Update(float delta_second)
 {
     PlayUpdate(delta_second);
 
+    // ゴール演出完了後（お城の旗が上がりきり、ファンファーレが鳴り終わったあと）にリザルトへ遷移
+    if (state == eGameState::eTitle)
+    {
+        return eSceneType::eTitle;
+    }
+
     // コインのパラパラアニメーション更新
     coinAnimFrame++;
     if (coinAnimFrame >= 12) // 回転スピード調整
@@ -191,6 +199,19 @@ eSceneType InGameScene::Update(float delta_second)
     {
         // タイトル画面へ遷移
         return eSceneType::eResult;
+    }
+
+    // ゴール演出中は制限時間を減らさない
+    if (player == nullptr || !player->IsGoal())
+    {
+        time_limit -= delta_second * 0.75f;
+
+        if (time_limit <= 0.0f)
+        {
+            time_limit = 0.0f;
+            is_time_up = true;
+            return eSceneType::eResult;
+        }
     }
 
     time_limit -= delta_second * 0.75;
@@ -289,40 +310,31 @@ eSceneType InGameScene::Update(float delta_second)
         }
     }
 
-    // ポールに掴まった瞬間の処理
-    if (player->ConsumePoleTouch())
+    // 地下などのマップ上のコイン（ePanelID::eCoin）を取ったときの処理
+    if (player != nullptr)
     {
-        score += 400;
-        // 通常BGMやスターBGMを止める
-        if (bgm_handle != -1) { StopSoundMem(bgm_handle); }
-        if (se_star_handle != -1) { StopSoundMem(se_star_handle); }
-
-        // ポール掴まり音を再生
-        if (se_poletouch_handle != -1)
+        int got_coins = player->ConsumeCollectedCoins();
+        if (got_coins > 0)
         {
-            PlaySoundMem(se_poletouch_handle, DX_PLAYTYPE_BACK);
-        }
-    }
+            coin_count += got_coins;        // コインのカウントを増やす
+            score += 200 * got_coins;       // スコアを加算（1枚あたり200点）
 
-    // ゴール演出がすべて完了したらクリア処理へ
-    if (player->IsGoalClear())
-    {
-        // 1回だけファンファーレを鳴らす（InGameScene.h に bool is_goal_se_played = false; を追加）
-        if (!is_goal_se_played)
-        {
-            if (se_goal_handle != -1)
+            // 100枚たまったら1UPする処理
+            if (coin_count >= 100)
             {
-                PlaySoundMem(se_goal_handle, DX_PLAYTYPE_BACK);
+                coin_count -= 100;
+                stock++;
+                if (se_1up_handle != -1)
+                {
+                    PlaySoundMem(se_1up_handle, DX_PLAYTYPE_BACK);
+                }
             }
-            is_goal_se_played = true;
-        }
 
-        // クリアファンファーレが鳴り終わるまで少し待ってから ResultScene へ遷移
-        // （InGameScene.h に float goal_clear_timer = 0.0f; を追加）
-        goal_clear_timer += delta_second;
-        if (goal_clear_timer >= 5.0f)
-        {
-            //return eSceneType::eResult;
+            // コイン獲得SEを再生
+            if (coin_se_handle != -1)
+            {
+                PlaySoundMem(coin_se_handle, DX_PLAYTYPE_BACK);
+            }
         }
     }
 
@@ -481,6 +493,7 @@ void InGameScene::Draw() const
             }
         }
     }
+    // アイテム・飛び出しコインの描画（ステージより奥に描画する）
     for (Actor* actor : owned_actors)
     {
         if (!actor) continue;
@@ -488,9 +501,26 @@ void InGameScene::Draw() const
         if (tag == eActorTag::eItem_Mushroom ||
             tag == eActorTag::eItem_FireFlower ||
             tag == eActorTag::eItem_SuperStar ||
-            tag == eActorTag::eItem_OneUpMushroom)
+            tag == eActorTag::eItem_OneUpMushroom ||
+            dynamic_cast<Coin*>(actor) != nullptr)
         {
             actor->Draw(camera_x);
+        }
+    }
+
+    // お城から出るクリア旗の描画（ステージ描画より先に書くことでお城の屋根の裏から出てくる）
+    if (is_fort_flag_active)
+    {
+        int draw_flag = (fort_flag_handle != -1) ? fort_flag_handle : flag;
+        if (draw_flag != -1)
+        {
+            int half_chip = static_cast<int>(draw_chip_size * 0.5f);
+            int fx1 = static_cast<int>(fort_flag_pos.x - camera_x) - half_chip;
+            int fy1 = static_cast<int>(fort_flag_pos.y);
+            int fx2 = fx1 + static_cast<int>(draw_chip_size);
+            int fy2 = fy1 + static_cast<int>(draw_chip_size);
+
+            DrawExtendGraph(fx1, fy1, fx2, fy2, draw_flag, TRUE);
         }
     }
 
@@ -663,7 +693,8 @@ void InGameScene::Draw() const
         if (tag == eActorTag::eItem_Mushroom ||
             tag == eActorTag::eItem_FireFlower ||
             tag == eActorTag::eItem_SuperStar ||
-            tag == eActorTag::eItem_OneUpMushroom)
+            tag == eActorTag::eItem_OneUpMushroom ||
+            dynamic_cast<Coin*>(actor) != nullptr)
         {
             continue; // すでにステージより奥に描画済みなのでスキップ
         }
@@ -1219,6 +1250,94 @@ void InGameScene::PlayUpdate(float delta_second)
         {
             ++it;
         }
+    }
+
+    // --------------------------------
+// ゴール演出＆お城の旗の更新
+// --------------------------------
+    if (player != nullptr)
+    {
+        // ポールに掴まった瞬間のSE再生とスコア加算
+        if (player->ConsumePoleTouch())
+        {
+            score += 400;
+            if (bgm_handle != -1) { StopSoundMem(bgm_handle); }
+            if (se_star_handle != -1) { StopSoundMem(se_star_handle); }
+
+            if (se_poletouch_handle != -1)
+            {
+                PlaySoundMem(se_poletouch_handle, DX_PLAYTYPE_BACK);
+            }
+        }
+
+        // マリオがお城に入った（Goal_Clear）後の演出
+        if (player->IsGoalClear())
+        {
+            // 1. クリアファンファーレを1回だけ再生
+            if (!is_goal_se_played)
+            {
+                if (se_goal_handle != -1)
+                {
+                    PlaySoundMem(se_goal_handle, DX_PLAYTYPE_BACK);
+                }
+                is_goal_se_played = true;
+            }
+
+            // 2. ファンファーレが完全に鳴り終わったか判定
+            bool is_se_finished = (se_goal_handle == -1 || CheckSoundMem(se_goal_handle) == 0);
+
+            // ファンファーレ終了後にお城の旗を出す
+            if (is_se_finished)
+            {
+                // 最初に1回だけお城（eFort）の位置を探して旗の初期座標をセット
+                if (!is_fort_flag_active)
+                {
+                    is_fort_flag_active = true;
+                    const float draw_chip_size = 768.0f / 14.0f;
+                    const float fort_scale = StageData::FORT_CHIP_SIZE / StageData::CHIP_SIZE; // 5.0f
+                    const auto& map = StageData::Get()->GetAll();
+
+                    for (int gy = 0; gy < static_cast<int>(map.size()); gy++)
+                    {
+                        for (int gx = 0; gx < static_cast<int>(map[gy].size()); gx++)
+                        {
+                            if (map[gy][gx] == ePanelID::eFort)
+                            {
+                                // お城（5×5マス）の横方向ど真ん中のX座標
+                                fort_flag_pos.x = (gx + fort_scale * 0.5f) * draw_chip_size;
+                                // 最初は屋根の中に隠しておく（少し下の位置）
+                                fort_flag_pos.y = (gy + 0.5f) * draw_chip_size;
+                                // 屋根のてっぺん（gy）より1マス上に出た高さをゴールにする
+                                fort_flag_goal_y = (gy - 1.0f) * draw_chip_size;
+                                break;
+                            }
+                        }
+                        if (fort_flag_goal_y != 0.0f) break;
+                    }
+                }
+
+                // お城の旗を目標の高さまで少しずつ上へせり上げる
+                if (fort_flag_pos.y > fort_flag_goal_y)
+                {
+                    fort_flag_pos.y -= 60.0f * delta_second; // 上昇スピード（px/秒）
+                    if (fort_flag_pos.y < fort_flag_goal_y)
+                    {
+                        fort_flag_pos.y = fort_flag_goal_y;
+                    }
+                }
+                else
+                {
+                    // 3. 旗が完全に上がりきってから0.8秒の余韻をおいてリザルトへ遷移
+                    goal_clear_timer += delta_second;
+                    if (goal_clear_timer >= 0.8f)
+                    {
+                        ChangeGameState(eGameState::eTitle);
+                    }
+                }
+            }
+        }
+
+
     }
 
     

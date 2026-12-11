@@ -89,7 +89,9 @@ private:
 	eState damage_before_state;
 
 	bool is_hit_hatena = false;							//ハテナブロックを叩いたか
+	int collected_coin_count = 0;						//取得したマップ上のコイン枚数
 	Vector2 hatena_spawn_pos = Vector2(0.0f, 0.0f);		//アイテム・コインの出現座標
+	int multi_coin_left = 10;							//10コインブロックの残り枚数
 
 	// ファイヤーボール発射用
 	bool is_fire_trigger = false;
@@ -133,6 +135,14 @@ public:
 			return true;
 		}
 		return false;
+	}
+
+	// マップ上のコインを取った枚数を受け取り、リセットする
+	int ConsumeCollectedCoins()
+	{
+		int count = collected_coin_count;
+		collected_coin_count = 0;
+		return count;
 	}
 
 	// ファイヤーボールを発射したか確認し、座標と向きを受け取る
