@@ -16,6 +16,10 @@ namespace
 		case ePanelID::eBlock:
 		case ePanelID::eHardBlock:
 		case ePanelID::eHatena:
+		case ePanelID::ekaraBlock:
+		case ePanelID::ekara_block:
+		case ePanelID::eUnderWall:
+		case ePanelID::eUnderBlock:
 		case ePanelID::eDokan_a:
 		case ePanelID::eDokan_b:
 		case ePanelID::eDokan_c:
@@ -70,9 +74,9 @@ void SuperStar::Spawn(float startX, float startYPos)
 	location.y = startYPos;
 	startY = startYPos;
 
-	vx = 140.0f;           // 横移動速度
-	vy = -240.0f;          // せり出し直後の初速
-	bouncePower = -520.0f; // 地面・ブロックでのバウンド強さ
+	vx = 140.0f;
+	vy = -240.0f;
+	bouncePower = -520.0f;
 
 	state = 0;
 	actor_state = eActorState::eActive;
@@ -82,7 +86,6 @@ void SuperStar::Update(float delta_second)
 {
 	if (actor_state != eActorState::eActive) return;
 
-	// パラパラアニメーション（約0.08秒ごとにコマ送り）
 	static float animTimer = 0.0f;
 	animTimer += delta_second;
 	if (animTimer >= 0.08f)
@@ -96,7 +99,6 @@ void SuperStar::Update(float delta_second)
 
 	if (state == 0)
 	{
-		// ブロックから1マス分せり出す
 		location.y -= 60.0f * delta_second;
 		if (startY - location.y >= CHIP_DRAW_SIZE)
 		{
@@ -106,7 +108,6 @@ void SuperStar::Update(float delta_second)
 	}
 	else if (state == 1)
 	{
-		// 横移動と壁反転（土管やブロックに当たったら反転）
 		float next_x = location.x + vx * delta_second;
 		float check_x = (vx > 0.0f) ? (next_x + half) : (next_x - half);
 		if (IsSolidAt(check_x, location.y - 4.0f))
@@ -118,12 +119,10 @@ void SuperStar::Update(float delta_second)
 			location.x = next_x;
 		}
 
-		// 重力と床・ブロックでのバウンド
 		const float gravity = 1500.0f;
 		vy += gravity * delta_second;
 		float next_y = location.y + vy * delta_second;
 
-		// 落下中に地面またはブロック上面に触れたらバウンド！
 		if (vy > 0.0f && (IsSolidAt(location.x - half * 0.7f, next_y + draw_half) ||
 			IsSolidAt(location.x + half * 0.7f, next_y + draw_half)))
 		{
@@ -131,7 +130,6 @@ void SuperStar::Update(float delta_second)
 			location.y = gy * CHIP_DRAW_SIZE - draw_half;
 			vy = bouncePower;
 		}
-		// 上昇中に天井（上のブロック）に頭をぶつけたら下へ跳ね返る
 		else if (vy < 0.0f && (IsSolidAt(location.x - half * 0.7f, next_y - draw_half) ||
 			IsSolidAt(location.x + half * 0.7f, next_y - draw_half)))
 		{
@@ -144,7 +142,6 @@ void SuperStar::Update(float delta_second)
 			location.y = next_y;
 		}
 
-		// 穴に落ちたら消去
 		if (location.y > 768.0f + 100.0f)
 		{
 			Deactivate();

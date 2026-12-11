@@ -213,7 +213,7 @@ eSceneType InGameScene::Update(float delta_second)
     // ゴール演出中は制限時間を減らさない（重複していた2回目の減算を削除）
     if (player == nullptr || !player->IsGoal())
     {
-        time_limit -= delta_second * 0.75f;
+        time_limit -= delta_second * 0.5f;
 
         if (time_limit <= 0.0f)
         {
@@ -1164,6 +1164,18 @@ void InGameScene::PlayUpdate(float delta_second)
     animation_time += delta_second;
     Animation();
 
+    if (player != nullptr && !player->IsStar() && !player->IsGoal())
+    {
+        if (se_star_handle != -1 && CheckSoundMem(se_star_handle) == 1)
+        {
+            StopSoundMem(se_star_handle);
+            if (bgm_handle != -1)
+            {
+                PlaySoundMem(bgm_handle, DX_PLAYTYPE_LOOP);
+            }
+        }
+    }
+
     //アクタの更新
     for (auto actor : owned_actors)
     {
@@ -1560,7 +1572,7 @@ void InGameScene::CheckCollision()
 {
     const float draw_chip_size = 768.0f / 14.0f;
     // ==========================================
-    // 1. マリオと敵の当たり判定（踏みつけ・ダメージ）
+    // 1. マリオと敵の当たり判定（スター体当たり・踏みつけ・ダメージ）
     // ==========================================
     if (player != nullptr)
     {
@@ -1578,6 +1590,7 @@ void InGameScene::CheckCollision()
             Nokonoko* nokonoko = dynamic_cast<Nokonoko*>(actor);
 
             if (kuribo != nullptr && (kuribo->IsCrushed() || kuribo->IsBlownAway())) continue;
+            if (nokonoko != nullptr && nokonoko->IsBlownAway()) continue;
 
             float half_w = draw_chip_size * 0.42f;
             float half_h = (nokonoko != nullptr && nokonoko->GetState() == eNokonokoState::eWalk)
@@ -1592,6 +1605,22 @@ void InGameScene::CheckCollision()
 
             if (p_right > e_left && p_left < e_right && p_bottom > e_top && p_top < e_bottom)
             {
+                // ★スター無敵状態なら踏みつけ・接触に関わらず敵を吹っ飛ばして倒す
+                if (player->IsStar())
+                {
+                    score += 200;
+                    float dir = (e_pos.x >= player->GetLocation().x) ? 1.0f : -1.0f;
+                    if (kuribo != nullptr)
+                    {
+                        kuribo->BlowAway(dir);
+                    }
+                    else if (nokonoko != nullptr)
+                    {
+                        nokonoko->BlowAway(dir);
+                    }
+                    continue;
+                }
+
                 bool is_stomp = (vy > 0.0f) && (prev_bottom <= e_pos.y);
 
                 if (is_stomp)
@@ -1632,7 +1661,7 @@ void InGameScene::CheckCollision()
 
         for (Actor* actor : owned_actors)
         {
-            if (actor == nullptr) continue;
+            if (actor == nullptr || actor->GetActorState() == eActorState::eDead) continue;
 
             eActorTag tag = actor->GetActorTag();
 
@@ -1656,6 +1685,25 @@ void InGameScene::CheckCollision()
             {
                 player->OnHitCollisionEnter(actor);
                 actor->OnHitCollisionEnter(player);
+
+                // ★1UPキノコ取得時は残機を増やす
+                if (tag == eActorTag::eItem_OneUpMushroom)
+                {
+                    stock++;
+                    if (se_1up_handle != -1)
+                    {
+                        PlaySoundMem(se_1up_handle, DX_PLAYTYPE_BACK);
+                    }
+                }
+                // ★スター取得時にスターBGMへ切り替え
+                else if (tag == eActorTag::eItem_SuperStar && se_star_handle != -1)
+                {
+                    if (bgm_handle != -1) StopSoundMem(bgm_handle);
+                    if (CheckSoundMem(se_star_handle) == 0)
+                    {
+                        PlaySoundMem(se_star_handle, DX_PLAYTYPE_LOOP);
+                    }
+                }
             }
         }
     }
@@ -1671,7 +1719,9 @@ void InGameScene::CheckCollision()
         if (!a || a->GetActorState() == eActorState::eDead || a->GetActorTag() != eActorTag::eEnemy) continue;
 
         Kuribo* ka = dynamic_cast<Kuribo*>(a);
+        Nokonoko* na = dynamic_cast<Nokonoko*>(a);
         if (ka != nullptr && (ka->IsCrushed() || ka->IsBlownAway())) continue;
+        if (na != nullptr && na->IsBlownAway()) continue;
 
         for (size_t j = i + 1; j < owned_actors.size(); ++j)
         {
@@ -1679,7 +1729,9 @@ void InGameScene::CheckCollision()
             if (!b || b->GetActorState() == eActorState::eDead || b->GetActorTag() != eActorTag::eEnemy) continue;
 
             Kuribo* kb = dynamic_cast<Kuribo*>(b);
+            Nokonoko* nb = dynamic_cast<Nokonoko*>(b);
             if (kb != nullptr && (kb->IsCrushed() || kb->IsBlownAway())) continue;
+            if (nb != nullptr && nb->IsBlownAway()) continue;
 
             Vector2 posA = a->GetLocation();
             Vector2 posB = b->GetLocation();
@@ -1689,19 +1741,19 @@ void InGameScene::CheckCollision()
 
             if (std::abs(dx) < hit_dist && std::abs(dy) < draw_chip_size * 0.8f)
             {
-                Nokonoko* na = dynamic_cast<Nokonoko*>(a);
-                Nokonoko* nb = dynamic_cast<Nokonoko*>(b);
                 bool a_spin = (na != nullptr && na->GetState() == eNokonokoState::eShellSpin);
                 bool b_spin = (nb != nullptr && nb->GetState() == eNokonokoState::eShellSpin);
 
                 if (a_spin && !b_spin)
                 {
                     if (kb != nullptr) kb->BlowAway(dx >= 0.0f ? 1.0f : -1.0f);
+                    if (nb != nullptr) nb->BlowAway(dx >= 0.0f ? 1.0f : -1.0f);
                     continue;
                 }
                 if (b_spin && !a_spin)
                 {
                     if (ka != nullptr) ka->BlowAway(dx <= 0.0f ? 1.0f : -1.0f);
+                    if (na != nullptr) na->BlowAway(dx <= 0.0f ? 1.0f : -1.0f);
                     continue;
                 }
 
@@ -1743,31 +1795,31 @@ void InGameScene::CheckCollision()
             Nokonoko* n = dynamic_cast<Nokonoko*>(enemy_actor);
 
             if (k != nullptr && (k->IsCrushed() || k->IsBlownAway())) continue;
+            if (n != nullptr && n->IsBlownAway()) continue;
 
             Vector2 e_pos = enemy_actor->GetLocation();
             float hit_range = draw_chip_size * 0.5f + f_rad;
 
             if (std::abs(f_pos.x - e_pos.x) < hit_range && std::abs(f_pos.y - e_pos.y) < hit_range)
             {
-                // ファイヤーボールを消滅させる
                 fb->OnHitCollisionEnter(enemy_actor);
                 score += 100;
 
-                // 敵を一撃で倒す
+                float dir = (f_pos.x <= e_pos.x) ? 1.0f : -1.0f;
                 if (k != nullptr)
                 {
-                    k->BlowAway(f_pos.x <= e_pos.x ? 1.0f : -1.0f);
+                    k->BlowAway(dir);
                 }
                 else if (n != nullptr)
                 {
-                    // ★修正：OnStomped ではなく OnHitCollisionEnter を呼んで eDead にする
-                    enemy_actor->OnHitCollisionEnter(fb);
+                    n->BlowAway(dir);
                 }
                 break;
             }
         }
     }
 }
+
 void InGameScene::ChangeStage()
 {
     if (is_underground == false)

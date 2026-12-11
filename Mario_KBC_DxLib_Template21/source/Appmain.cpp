@@ -1,63 +1,72 @@
-#include"DxLib.h"
-
-#include"Input/InputManager.h"
-#include"Scene/SceneManager.h"
-
-//#include"Scene/SceneManager.h"
+﻿#include "DxLib.h"
+#include "Input/InputManager.h"
+#include "Scene/SceneManager.h"
 
 int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int)
 {
-	
-	//�E�C���h�E���[�h�ŋN��
+	// ウインドウモードで起動
 	ChangeWindowMode(TRUE);
-	//��ʃT�C�Y�̐ݒ�iX��MAX�F1280�@Y��MAX�F720�j
+	// 画面サイズの設定
 	SetGraphMode(1024, 768, 32);
-	//Dx���C�u�����̏���������
+
+	// 垂直同期を無効にし、自前のタイマーで正確に60FPS制御する
+	SetWaitVSyncFlag(FALSE);
+
+	// Dxライブラリの初期化処理
 	if (DxLib_Init() == -1)
 	{
 		return -1;
 	}
-	//����ʂ���E�C���h�E��\������
+
+	// 裏画面からウインドウを表示する
 	SetDrawScreen(DX_SCREEN_BACK);
+
 	SceneManager scenemanagaer;
-	float delta_second = 1.0f / 60.0f;
+
+	// 高精度タイマーで1フレーム前の時刻（マイクロ秒）を取得
+	LONGLONG prev_time = GetNowHiPerformanceCount();
+	const LONGLONG target_frame_time = 1000000 / 60; // 1フレームあたりの理想時間（16,666マイクロ秒 = 60FPS）
 
 	while (ProcessMessage() != -1)
 	{
+		LONGLONG now_time = GetNowHiPerformanceCount();
+		LONGLONG elapsed = now_time - prev_time;
+
+		// 1/60秒（約16.6ms）経つまで待機して60FPSに固定する
+		if (elapsed < target_frame_time)
+		{
+			// 残り時間が2ms以上あるときだけSleepしてCPU負荷を下げる
+			if (target_frame_time - elapsed > 2000)
+			{
+				Sleep(1);
+			}
+			continue;
+		}
+
+		// 実際の経過時間（秒）を算出
+		float delta_second = static_cast<float>(elapsed) / 1000000.0f;
+		if (delta_second > 0.05f)
+		{
+			delta_second = 0.05f;
+		}
+		prev_time = now_time;
 
 		InputManager::Update();
 
-		scenemanagaer.Update(delta_second);
+		// ★全体のゲームスピード倍率（1.3f 〜 1.5f くらいでお好みのテンポに調整）
+		const float game_speed = 2.0f;
+		scenemanagaer.Update(delta_second * game_speed);
 
-
-		//��ʂ̏�����
+		// 画面の初期化
 		ClearDrawScreen();
-
-		//���̉��ɏ����������Ă���
 
 		scenemanagaer.Draw();
 
-
-
-
-
-		//����ʂ�\��ʂɂ���
+		// 裏画面を表画面にする
 		ScreenFlip();
-
 	}
 
-
-
-
-
-
-	//Dx���C�u�����̏I������
+	// Dxライブラリの終了処理
 	DxLib_End();
 	return 0;
-
-
-
-
 }
-
-

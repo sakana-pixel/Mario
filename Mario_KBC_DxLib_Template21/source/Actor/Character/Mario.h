@@ -25,7 +25,7 @@ enum eDethState
 	Up,
 	Fall,
 	Dead,
-};;
+};
 
 class Mario : public Character
 {
@@ -36,8 +36,9 @@ private:
 	DivSprite Fire_a;	//ファイアマリオのアニメーション画像
 	DivSprite animation;		//アニメーション
 	DivSprite PowerUp_animation;	//パワーアップ時のアニメーション
-	DivSprite PowerUp_fire_animation;	//パワーアップ時(deka→fire)のアニメーション
-	Sprite Fireball;	
+	DivSprite PowerUp_fire_animation;	//パワーアップ時(deka→fire)・スター時のアニメーション
+	DivSprite Tibi_star_animation;     //ちびマリオのスターアニメーション
+	Sprite Fireball;
 	float animation_time;		//アニメーション時間
 	float PowerUp_animation_time;	//パワーアップ時のアニメーション時間
 	int animation_num;			//アニメーション番号
@@ -69,6 +70,7 @@ private:
 
 	float flag;
 	bool star_mode;
+	float star_timer;           // ★追加：スター無敵の残り時間
 	bool is_Ground;
 	bool is_animation;
 	bool is_jumptrigger;
@@ -120,8 +122,6 @@ public:
 	Mario();
 	virtual ~Mario();
 
-
-
 	// ゴール演出の開始（ポールに接触したときに呼ぶ）
 	void StartGoal(float poleX, float groundY);
 
@@ -133,6 +133,9 @@ public:
 
 	// 死亡アニメーションが完了したか（シーン遷移判定用）
 	bool IsDead() const { return DethState == Dead; }
+
+	// スター無敵状態かどうか
+	bool IsStar() const { return star_mode; }
 
 	// ポールに掴まった瞬間を1回だけ受け取る（インゲームシーンでのSE再生用）
 	bool ConsumePoleTouch()
@@ -240,5 +243,4 @@ private:
 	void Jump(float delta_second);
 	void Dash(float delta_second);
 	bool isStar();
-
 };
