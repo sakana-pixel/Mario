@@ -85,6 +85,7 @@ private:
 	DivSprite* coinSprite; 
 	DivSprite* uicoinSprite;// uicoin.png (4分割)
 	DivSprite* num;//スコアとコインカウント用
+	DivSprite* firework_handle;           // 花火画像ハンドル（画像がない場合は図形で自動描画）
 
 	// タイマー・アニメーション
 	float disp_timer;
@@ -123,6 +124,15 @@ private:
 	bool is_fort_flag_active = false;   // お城の旗が出現開始したか
 	Vector2 fort_flag_pos;              // お城の旗の現在座標（ワールド座標）
 	float fort_flag_goal_y = 0.0f;      // 旗が上がりきる目標Y座標
+
+	// 花火演出用
+	int firework_total_count = 0;       // 打ち上げる花火の総数（0, 1, 3, 6）
+	int firework_launched_count = 0;    // すでに打ち上げた数
+	float firework_timer = 0.0f;        // 花火の間隔タイマー
+	bool is_firework_checked = false;   // 残り時間の1の位をチェック済みか
+	bool is_firework_active = false;    // 現在画面に花火が表示中か
+	Vector2 firework_pos;               // 現在の花火の座標（ワールド座標）
+	float firework_anim_timer = 0.0f;   // 花火の広がりアニメーション用タイマー
 
 	// カスタム文字描画関数
 	//void DrawStringCustom(int x, int y, const char* str) const;

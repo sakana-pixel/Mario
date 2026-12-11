@@ -1,4 +1,4 @@
-#include"InGameScene.h"
+ï»¿#include"InGameScene.h"
 #include"../File/AssetContainer.h"
 #include"../File/StageData.h"
 #include"../Input/InputManager.h"
@@ -17,8 +17,9 @@
 #include <DxLib.h>
 #include <fstream>
 #include <sstream>
-#include <cstring> // strlen —p
-#include <cstdio>  // sprintf_s —p
+#include <cstring> // strlen ç”¨
+#include <cstdio>  // sprintf_s ç”¨
+#include <cmath>
 
 int InGameScene::stock = 3;
 int InGameScene::score = 0;
@@ -55,12 +56,13 @@ InGameScene::InGameScene()
     , coinSprite(nullptr)
     , fontAlphaSprite(nullptr)
     , fontNumSprite(nullptr)
+    , firework_handle(nullptr)
     , disp_timer(0.0f)
     , is_disp(true)
     , coinAnimFrame(0)
     , coinCurrentFrame(0)
     , num(nullptr)
-    , time_limit(401.0f)// §ŒÀŠÔ‚Ì‰Šú’li400•b‚È‚ÇƒXƒe[ƒW‚É‡‚í‚¹‚Äİ’èj
+    , time_limit(401.0f)// åˆ¶é™æ™‚é–“ã®åˆæœŸå€¤ï¼ˆ400ç§’ãªã©ã‚¹ãƒ†ãƒ¼ã‚¸ã«åˆã‚ã›ã¦è¨­å®šï¼‰
     , is_time_up(false)
     , coin_se_handle(-1)
 {
@@ -74,7 +76,7 @@ InGameScene::~InGameScene()
 
 void InGameScene::Initialize()
 {
-    //‰æ‘œƒAƒZƒbƒg“Ç‚İ‚İ
+    //ç”»åƒã‚¢ã‚»ãƒƒãƒˆèª­ã¿è¾¼ã¿
     floor = AssetContainer::Get()->GetImages("Block/floor.png");
     block = AssetContainer::Get()->GetImages("Block/block.png");
     hard_block = AssetContainer::Get()->GetImages("Block/kai_block.png");
@@ -103,6 +105,7 @@ void InGameScene::Initialize()
     hatena = new DivSprite("Block/hatena.png", 4, 1);
     //coin = new DivSprite("UI/uicoin_1.png", 4, 1);
     coin = new DivSprite("Item/mukidasitika_coin.png", 4, 1);
+    firework_handle = new DivSprite("bakuha.png", 3, 1);
 
     cloud0 = AssetContainer::Get()->GetImages("cloud1.png");
     cloud1 = AssetContainer::Get()->GetImages("cloud2.png");
@@ -126,19 +129,19 @@ void InGameScene::Initialize()
 
     block_piece = AssetContainer::Get()->GetImages("Block/bloak_1.png");
 
-    // UIƒAƒZƒbƒgiAssetContainerŒo—R‚Å "assets/Images/" + "UI/..."j
+    // UIã‚¢ã‚»ãƒƒãƒˆï¼ˆAssetContainerçµŒç”±ã§ "assets/Images/" + "UI/..."ï¼‰
     nameMarioSprite = new Sprite("UI/name_mario.png");
     worldSprite = new Sprite("UI/world.png");
     timeSprite = new Sprite("UI/time.png");
     topSprite = new Sprite("UI/top.png");
     coinSprite = new DivSprite("UI/uicoin.png", 4, 1);
 
-    // ƒtƒHƒ“ƒg
+    // ãƒ•ã‚©ãƒ³ãƒˆ
     fontAlphaSprite = new DivSprite("UI/string.png", 26, 1);
     fontNumSprite = new DivSprite("UI/num.png", 15, 1);
     num = new DivSprite("UI/num.png", 15, 1);
 
-    //ƒXƒe[ƒWƒf[ƒ^‚Ì‰Šú‰»‚ÆCSV“Ç‚İ‚İ
+    //ã‚¹ãƒ†ãƒ¼ã‚¸ãƒ‡ãƒ¼ã‚¿ã®åˆæœŸåŒ–ã¨CSVèª­ã¿è¾¼ã¿
     StageData::Get();
     is_underground = false;
     LoadBackgroundData();
@@ -150,30 +153,30 @@ void InGameScene::Initialize()
 
    
 
-    // Œø‰Ê‰¹‚Ì“Ç‚İ‚İi—áFassets/Sounds/coin.wav ‚È‚Çj
+    // åŠ¹æœéŸ³ã®èª­ã¿è¾¼ã¿ï¼ˆä¾‹ï¼šassets/Sounds/coin.wav ãªã©ï¼‰
     coin_se_handle = LoadSoundMem("assets/Sounds/SE_CoinPickUp.wav");
-    bgm_handle = AssetContainer::Get()->GetSound("BGM_MarioGround.wav");// BGMƒnƒ“ƒhƒ‹•Û—p
-    PlaySoundMem(bgm_handle, DX_PLAYTYPE_LOOP);//BGMƒ‹[ƒvÄ¶
-    se_1up_handle = AssetContainer::Get()->GetSound("SE_1Up.wav");                   // 1UPic‹@‘‰ÁjSE‚Ìƒnƒ“ƒhƒ‹
-    se_6consecutivefireworks_handle = AssetContainer::Get()->GetSound("SE_6ConsecutiveFireworks.wav"); // 6˜A‘±‰Ô‰ÎSE‚Ìƒnƒ“ƒhƒ‹
-    se_block_handle = AssetContainer::Get()->GetSound("SE_Block.wav");                 // ƒuƒƒbƒN‚ğ’@‚¢‚½‚ÌSE‚Ìƒnƒ“ƒhƒ‹
-    se_blockbreak_handle = AssetContainer::Get()->GetSound("SE_BlockBreak.wav");            // ƒuƒƒbƒN”j‰óSE‚Ìƒnƒ“ƒhƒ‹
-    se_death_handle = AssetContainer::Get()->GetSound("SE_Death.wav");                 // ƒvƒŒƒCƒ„[€–Siƒ~ƒXjSE‚Ìƒnƒ“ƒhƒ‹
-    se_degeneration_handle = AssetContainer::Get()->GetSound("SE_Degeneration.wav");          // ƒpƒ[ƒ_ƒEƒ“ik‚ŞjSE‚Ìƒnƒ“ƒhƒ‹
-    se_fireball_handle = AssetContainer::Get()->GetSound("SE_FireBall.wav");              // ƒtƒ@ƒCƒAƒ{[ƒ‹”­ËSE‚Ìƒnƒ“ƒhƒ‹
-    se_gameover_handle = AssetContainer::Get()->GetSound("SE_GameOver.wav");              // ƒQ[ƒ€ƒI[ƒo[SE‚Ìƒnƒ“ƒhƒ‹
-    se_goal_handle = AssetContainer::Get()->GetSound("SE_Goal.wav");                  // ƒXƒe[ƒWƒNƒŠƒAiƒS[ƒ‹jSE‚Ìƒnƒ“ƒhƒ‹
-    se_hitpipe_handle = AssetContainer::Get()->GetSound("SE_HitPipe.wav");               // “yŠÇÚGi•Ç“–‚½‚èjSE‚Ìƒnƒ“ƒhƒ‹
-    se_itemappearance_handle = AssetContainer::Get()->GetSound("SE_ItemAppearance.wav");        // ƒAƒCƒeƒ€oŒ»SE‚Ìƒnƒ“ƒhƒ‹
-    se_kick_handle = AssetContainer::Get()->GetSound("SE_Kick.wav");                  // b—…‚È‚Ç‚ğR‚Á‚½‚ÌSE‚Ìƒnƒ“ƒhƒ‹
-    se_minijump_handle = AssetContainer::Get()->GetSound("SE_MiniJump.wav");              // ‚¿‚Ñƒ}ƒŠƒI‚ÌƒWƒƒƒ“ƒvSE‚Ìƒnƒ“ƒhƒ‹
-    se_pipeln_handle = AssetContainer::Get()->GetSound("SE_PipeIn.wav");                // “yŠÇ‚É“ü‚é‚ÌSE‚Ìƒnƒ“ƒhƒ‹
-    se_poletouch_handle = AssetContainer::Get()->GetSound("SE_PoleTouch.wav");             // ƒS[ƒ‹ƒ|[ƒ‹‚É’Í‚Ü‚Á‚½‚ÌSE‚Ìƒnƒ“ƒhƒ‹
-    se_powerup_handle = AssetContainer::Get()->GetSound("SE_PowerUp.wav");               // ƒpƒ[ƒAƒbƒviƒLƒmƒREƒtƒ‰ƒ[æ“¾jSE‚Ìƒnƒ“ƒhƒ‹
-    se_star_handle = AssetContainer::Get()->GetSound("SE_Star.wav");                  // ƒXƒ^[‚ÌBGMESE‚Ìƒnƒ“ƒhƒ‹
-    se_stepon_handle = AssetContainer::Get()->GetSound("SE_StepOn.wav");                // “G‚ğ“¥‚İ‚Â‚¯‚½‚ÌSE‚Ìƒnƒ“ƒhƒ‹
-    se_superjump_handle = AssetContainer::Get()->GetSound("SE_SuperJump.wav");             // ƒX[ƒp[iƒfƒJjƒ}ƒŠƒI‚ÌƒWƒƒƒ“ƒvSE‚Ìƒnƒ“ƒhƒ‹
-    se_touch_handle = AssetContainer::Get()->GetSound("SE_Touch.wav");// ÚGEŒˆ’è‚È‚Ç”Ä—pƒ^ƒbƒ`SE‚Ìƒnƒ“ƒhƒ‹
+    bgm_handle = AssetContainer::Get()->GetSound("BGM_MarioGround.wav");// BGMãƒãƒ³ãƒ‰ãƒ«ä¿æŒç”¨
+    PlaySoundMem(bgm_handle, DX_PLAYTYPE_LOOP);//BGMãƒ«ãƒ¼ãƒ—å†ç”Ÿ
+    se_1up_handle = AssetContainer::Get()->GetSound("SE_1Up.wav");                   // 1UPï¼ˆæ®‹æ©Ÿå¢—åŠ ï¼‰SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_6consecutivefireworks_handle = AssetContainer::Get()->GetSound("SE_6ConsecutiveFireworks.wav"); // 6é€£ç¶šèŠ±ç«SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_block_handle = AssetContainer::Get()->GetSound("SE_Block.wav");                 // ãƒ–ãƒ­ãƒƒã‚¯ã‚’å©ã„ãŸæ™‚ã®SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_blockbreak_handle = AssetContainer::Get()->GetSound("SE_BlockBreak.wav");            // ãƒ–ãƒ­ãƒƒã‚¯ç ´å£ŠSEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_death_handle = AssetContainer::Get()->GetSound("SE_Death.wav");                 // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼æ­»äº¡ï¼ˆãƒŸã‚¹ï¼‰SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_degeneration_handle = AssetContainer::Get()->GetSound("SE_Degeneration.wav");          // ãƒ‘ãƒ¯ãƒ¼ãƒ€ã‚¦ãƒ³ï¼ˆç¸®ã‚€ï¼‰SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_fireball_handle = AssetContainer::Get()->GetSound("SE_FireBall.wav");              // ãƒ•ã‚¡ã‚¤ã‚¢ãƒœãƒ¼ãƒ«ç™ºå°„SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_gameover_handle = AssetContainer::Get()->GetSound("SE_GameOver.wav");              // ã‚²ãƒ¼ãƒ ã‚ªãƒ¼ãƒãƒ¼SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_goal_handle = AssetContainer::Get()->GetSound("SE_Goal.wav");                  // ã‚¹ãƒ†ãƒ¼ã‚¸ã‚¯ãƒªã‚¢ï¼ˆã‚´ãƒ¼ãƒ«ï¼‰SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_hitpipe_handle = AssetContainer::Get()->GetSound("SE_HitPipe.wav");               // åœŸç®¡æ¥è§¦ï¼ˆå£å½“ãŸã‚Šï¼‰SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_itemappearance_handle = AssetContainer::Get()->GetSound("SE_ItemAppearance.wav");        // ã‚¢ã‚¤ãƒ†ãƒ å‡ºç¾SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_kick_handle = AssetContainer::Get()->GetSound("SE_Kick.wav");                  // ç”²ç¾…ãªã©ã‚’è¹´ã£ãŸæ™‚ã®SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_minijump_handle = AssetContainer::Get()->GetSound("SE_MiniJump.wav");              // ã¡ã³ãƒãƒªã‚ªã®ã‚¸ãƒ£ãƒ³ãƒ—SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_pipeln_handle = AssetContainer::Get()->GetSound("SE_PipeIn.wav");                // åœŸç®¡ã«å…¥ã‚‹æ™‚ã®SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_poletouch_handle = AssetContainer::Get()->GetSound("SE_PoleTouch.wav");             // ã‚´ãƒ¼ãƒ«ãƒãƒ¼ãƒ«ã«æ´ã¾ã£ãŸæ™‚ã®SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_powerup_handle = AssetContainer::Get()->GetSound("SE_PowerUp.wav");               // ãƒ‘ãƒ¯ãƒ¼ã‚¢ãƒƒãƒ—ï¼ˆã‚­ãƒã‚³ãƒ»ãƒ•ãƒ©ãƒ¯ãƒ¼å–å¾—ï¼‰SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_star_handle = AssetContainer::Get()->GetSound("SE_Star.wav");                  // ã‚¹ã‚¿ãƒ¼ã®BGMãƒ»SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_stepon_handle = AssetContainer::Get()->GetSound("SE_StepOn.wav");                // æ•µã‚’è¸ã¿ã¤ã‘ãŸæ™‚ã®SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_superjump_handle = AssetContainer::Get()->GetSound("SE_SuperJump.wav");             // ã‚¹ãƒ¼ãƒ‘ãƒ¼ï¼ˆãƒ‡ã‚«ï¼‰ãƒãƒªã‚ªã®ã‚¸ãƒ£ãƒ³ãƒ—SEã®ãƒãƒ³ãƒ‰ãƒ«
+    se_touch_handle = AssetContainer::Get()->GetSound("SE_Touch.wav");// æ¥è§¦ãƒ»æ±ºå®šãªã©æ±ç”¨ã‚¿ãƒƒãƒSEã®ãƒãƒ³ãƒ‰ãƒ«
 
 }
 
@@ -181,28 +184,33 @@ eSceneType InGameScene::Update(float delta_second)
 {
     PlayUpdate(delta_second);
 
-    // ƒS[ƒ‹‰‰oŠ®—¹Œãi‚¨é‚ÌŠø‚ªã‚ª‚è‚«‚èAƒtƒ@ƒ“ƒtƒ@[ƒŒ‚ª–Â‚èI‚í‚Á‚½‚ ‚Æj‚ÉƒŠƒUƒ‹ƒg‚Ö‘JˆÚ
+    // ã‚´ãƒ¼ãƒ«æ¼”å‡ºå®Œäº†å¾Œï¼ˆãŠåŸã®æ——ãŒä¸ŠãŒã‚Šãã£ãŸã‚ã¨ï¼‰ã«ã‚¿ã‚¤ãƒˆãƒ«ç”»é¢ã¸é·ç§»
     if (state == eGameState::eResult)
     {
-        return eSceneType::eResult;
+        // æ¬¡ã®ãƒ—ãƒ¬ã‚¤ã«å‚™ãˆã¦æ®‹æ©Ÿãƒ»ã‚¹ã‚³ã‚¢ãƒ»ã‚³ã‚¤ãƒ³ã‚’åˆæœŸå€¤ã«ãƒªã‚»ãƒƒãƒˆ
+        stock = 3;
+        score = 0;
+        coin_count = 0;
+
+        return eSceneType::eTitle;
     }
 
-    // ƒRƒCƒ“‚Ìƒpƒ‰ƒpƒ‰ƒAƒjƒ[ƒVƒ‡ƒ“XV
+    // ã‚³ã‚¤ãƒ³ã®ãƒ‘ãƒ©ãƒ‘ãƒ©ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³æ›´æ–°
     coinAnimFrame++;
-    if (coinAnimFrame >= 12) // ‰ñ“]ƒXƒs[ƒh’²®
+    if (coinAnimFrame >= 12) // å›è»¢ã‚¹ãƒ”ãƒ¼ãƒ‰èª¿æ•´
     {
         coinAnimFrame = 0;
         coinCurrentFrame = (coinCurrentFrame + 1) % 4;
     }
 
-    // Œˆ’è‘€ìiƒL[ƒ{[ƒh‚ÌPA‚Ü‚½‚ÍƒRƒ“ƒgƒ[ƒ‰[‚ÌSTARTƒ{ƒ^ƒ“j‚ğŒŸ’m
+    // æ±ºå®šæ“ä½œï¼ˆã‚­ãƒ¼ãƒœãƒ¼ãƒ‰ã®Pã€ã¾ãŸã¯ã‚³ãƒ³ãƒˆãƒ­ãƒ¼ãƒ©ãƒ¼ã®STARTãƒœã‚¿ãƒ³ï¼‰ã‚’æ¤œçŸ¥
     if (InputManager::GetKeyState(KEY_INPUT_P) == eInputState::ePressed ||
         InputManager::GetButtonState(XINPUT_BUTTON_START) == eInputState::ePressed)
     {
         return eSceneType::eResult;
     }
 
-    // ƒS[ƒ‹‰‰o’†‚Í§ŒÀŠÔ‚ğŒ¸‚ç‚³‚È‚¢id•¡‚µ‚Ä‚¢‚½2‰ñ–Ú‚ÌŒ¸Z‚ğíœj
+    // ã‚´ãƒ¼ãƒ«æ¼”å‡ºä¸­ã¯åˆ¶é™æ™‚é–“ã‚’æ¸›ã‚‰ã•ãªã„ï¼ˆé‡è¤‡ã—ã¦ã„ãŸ2å›ç›®ã®æ¸›ç®—ã‚’å‰Šé™¤ï¼‰
     if (player == nullptr || !player->IsGoal())
     {
         time_limit -= delta_second * 0.75f;
@@ -215,7 +223,7 @@ eSceneType InGameScene::Update(float delta_second)
         }
     }
 
-    // ƒ}ƒŠƒI‚Ì€–SƒAƒjƒ[ƒVƒ‡ƒ“‚ªI‚í‚Á‚½‚çƒXƒgƒbƒN‚ğŒ¸‚ç‚µ‚Ä‰æ–Ê‘JˆÚ
+    // ãƒãƒªã‚ªã®æ­»äº¡ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ãŒçµ‚ã‚ã£ãŸã‚‰ã‚¹ãƒˆãƒƒã‚¯ã‚’æ¸›ã‚‰ã—ã¦ç”»é¢é·ç§»
     if (player != nullptr && player->IsDead())
     {
         stock--;
@@ -282,7 +290,7 @@ eSceneType InGameScene::Update(float delta_second)
     Vector2 breakPos;
     if (player != nullptr && player->ConsumeBlockBreak(breakPos))
     {
-        //4•ûŒü‚É”ò‚ÑU‚ç‚¹‚é
+        //4æ–¹å‘ã«é£›ã³æ•£ã‚‰ã›ã‚‹
         const float offset = 12.0f;
         block_pieces.push_back({ Vector2(breakPos.x - offset,breakPos.y - offset),Vector2(-140.0f,-480.0f),0.0,-8.0 });
         block_pieces.push_back({ Vector2(breakPos.x - offset,breakPos.y - offset),Vector2(140.0f,-480.0f),0.0,8.0 });
@@ -294,7 +302,7 @@ eSceneType InGameScene::Update(float delta_second)
     bool fireLeft = false;
     if (player != nullptr && player->ConsumeFireBall(firePos, fireLeft))
     {
-        // ‰æ–Êã‚Ìƒtƒ@ƒCƒ„[ƒ{[ƒ‹”‚ğ”‚¦‚éi–{‰Æd—lF“¯‚É2”­‚Ü‚Åj
+        // ç”»é¢ä¸Šã®ãƒ•ã‚¡ã‚¤ãƒ¤ãƒ¼ãƒœãƒ¼ãƒ«æ•°ã‚’æ•°ãˆã‚‹ï¼ˆæœ¬å®¶ä»•æ§˜ï¼šåŒæ™‚ã«2ç™ºã¾ã§ï¼‰
         int fireball_count = 0;
         for (Actor* a : owned_actors)
         {
@@ -313,16 +321,16 @@ eSceneType InGameScene::Update(float delta_second)
         }
     }
 
-    // ’n‰º‚È‚Ç‚Ìƒ}ƒbƒvã‚ÌƒRƒCƒ“iePanelID::eCoinj‚ğæ‚Á‚½‚Æ‚«‚Ìˆ—
+    // åœ°ä¸‹ãªã©ã®ãƒãƒƒãƒ—ä¸Šã®ã‚³ã‚¤ãƒ³ï¼ˆePanelID::eCoinï¼‰ã‚’å–ã£ãŸã¨ãã®å‡¦ç†
     if (player != nullptr)
     {
         int got_coins = player->ConsumeCollectedCoins();
         if (got_coins > 0)
         {
-            coin_count += got_coins;        // ƒRƒCƒ“‚ÌƒJƒEƒ“ƒg‚ğ‘‚â‚·
-            score += 200 * got_coins;       // ƒXƒRƒA‚ğ‰ÁZi1–‡‚ ‚½‚è200“_j
+            coin_count += got_coins;        // ã‚³ã‚¤ãƒ³ã®ã‚«ã‚¦ãƒ³ãƒˆã‚’å¢—ã‚„ã™
+            score += 200 * got_coins;       // ã‚¹ã‚³ã‚¢ã‚’åŠ ç®—ï¼ˆ1æšã‚ãŸã‚Š200ç‚¹ï¼‰
 
-            // 100–‡‚½‚Ü‚Á‚½‚ç1UP‚·‚éˆ—
+            // 100æšãŸã¾ã£ãŸã‚‰1UPã™ã‚‹å‡¦ç†
             if (coin_count >= 100)
             {
                 coin_count -= 100;
@@ -333,7 +341,7 @@ eSceneType InGameScene::Update(float delta_second)
                 }
             }
 
-            // ƒRƒCƒ“Šl“¾SE‚ğÄ¶
+            // ã‚³ã‚¤ãƒ³ç²å¾—SEã‚’å†ç”Ÿ
             if (coin_se_handle != -1)
             {
                 PlaySoundMem(coin_se_handle, DX_PLAYTYPE_BACK);
@@ -341,7 +349,7 @@ eSceneType InGameScene::Update(float delta_second)
         }
     }
 
-    // ƒCƒxƒ“ƒg‚ª‚È‚¯‚ê‚ÎŒ»İ‚ÌƒV[ƒ“iƒCƒ“ƒQ[ƒ€j‚ğˆÛ
+    // ã‚¤ãƒ™ãƒ³ãƒˆãŒãªã‘ã‚Œã°ç¾åœ¨ã®ã‚·ãƒ¼ãƒ³ï¼ˆã‚¤ãƒ³ã‚²ãƒ¼ãƒ ï¼‰ã‚’ç¶­æŒ
     return GetNowSceneType();
 }
 
@@ -388,7 +396,7 @@ void InGameScene::Draw() const
 
     if (!is_underground)
     {
-        //‘S‘Ì‚ğ‹ó‰æ‘œ‚Å–„‚ß‚Â‚­‚·
+        //å…¨ä½“ã‚’ç©ºç”»åƒã§åŸ‹ã‚ã¤ãã™
         if (sky != -1)
         {
             for (int y = 0; y < 14; ++y)
@@ -404,7 +412,7 @@ void InGameScene::Draw() const
             }
         }
 
-        //æ‚É”wŒi‚ğ•`‰æ‚·‚é
+        //å…ˆã«èƒŒæ™¯ã‚’æç”»ã™ã‚‹
         for (size_t y = 0; y < bg_data.size(); ++y)
         {
             for (size_t x = 0; x < bg_data[y].size(); ++x)
@@ -415,13 +423,13 @@ void InGameScene::Draw() const
                     continue;
                 }
 
-                //”wŒi•`‰æ‚ÌÀ•Wİ’èicamera_x ‚ğˆø‚­j
+                //èƒŒæ™¯æç”»ã®åº§æ¨™è¨­å®šï¼ˆcamera_x ã‚’å¼•ãï¼‰
                 int x1 = static_cast<int>(x * draw_chip_size - camera_x);
                 int y1 = static_cast<int>(y * draw_chip_size);
                 int x2 = static_cast<int>((x + 1) * draw_chip_size - camera_x);
                 int y2 = static_cast<int>((y + 1) * draw_chip_size);
 
-                // ‰æ–ÊŠO‚Ìƒ^ƒCƒ‹‚Í•`‰æ‚ğƒXƒLƒbƒviˆ—•‰‰×‚ÌŒyŒ¸j
+                // ç”»é¢å¤–ã®ã‚¿ã‚¤ãƒ«ã¯æç”»ã‚’ã‚¹ã‚­ãƒƒãƒ—ï¼ˆå‡¦ç†è² è·ã®è»½æ¸›ï¼‰
                 if (x2 < 0 || x1 > 1024) continue;
 
                 int handle = -1;
@@ -495,7 +503,7 @@ void InGameScene::Draw() const
             }
         }
     }
-    // ƒAƒCƒeƒ€E”ò‚Ño‚µƒRƒCƒ“‚Ì•`‰æiƒXƒe[ƒW‚æ‚è‰œ‚É•`‰æ‚·‚éj
+    // ã‚¢ã‚¤ãƒ†ãƒ ãƒ»é£›ã³å‡ºã—ã‚³ã‚¤ãƒ³ã®æç”»ï¼ˆã‚¹ãƒ†ãƒ¼ã‚¸ã‚ˆã‚Šå¥¥ã«æç”»ã™ã‚‹ï¼‰
     for (Actor* actor : owned_actors)
     {
         if (!actor) continue;
@@ -510,7 +518,7 @@ void InGameScene::Draw() const
         }
     }
 
-    // ‚¨é‚©‚ço‚éƒNƒŠƒAŠø‚Ì•`‰æiƒXƒe[ƒW•`‰æ‚æ‚èæ‚É‘‚­‚±‚Æ‚Å‚¨é‚Ì‰®ª‚Ì— ‚©‚ço‚Ä‚­‚éj
+    // ãŠåŸã‹ã‚‰å‡ºã‚‹ã‚¯ãƒªã‚¢æ——ã®æç”»ï¼ˆã‚¹ãƒ†ãƒ¼ã‚¸æç”»ã‚ˆã‚Šå…ˆã«æ›¸ãã“ã¨ã§ãŠåŸã®å±‹æ ¹ã®è£ã‹ã‚‰å‡ºã¦ãã‚‹ï¼‰
     if (is_fort_flag_active)
     {
         int draw_flag = (fort_flag_handle != -1) ? fort_flag_handle : flag;
@@ -526,7 +534,7 @@ void InGameScene::Draw() const
         }
     }
 
-    //ƒXƒe[ƒW‚ğ•`‰æ‚·‚é
+    //ã‚¹ãƒ†ãƒ¼ã‚¸ã‚’æç”»ã™ã‚‹
     const auto& stage_map = StageData::Get()->GetAll();
     for (size_t y = 0; y < stage_map.size(); ++y)
     {
@@ -538,13 +546,13 @@ void InGameScene::Draw() const
                 continue;
             }
 
-            //ƒXƒe[ƒW•`‰æ‚ÌÀ•Wİ’èicamera_x ‚ğˆø‚­j
+            //ã‚¹ãƒ†ãƒ¼ã‚¸æç”»ã®åº§æ¨™è¨­å®šï¼ˆcamera_x ã‚’å¼•ãï¼‰
             int x1 = static_cast<int>(x * draw_chip_size - camera_x);
             int y1 = static_cast<int>(y * draw_chip_size);
             int x2 = static_cast<int>((x + 1) * draw_chip_size - camera_x);
             int y2 = static_cast<int>((y + 1) * draw_chip_size);
 
-            //é‰æ‘œ‚Ìê‡‚Í5*5ƒ}ƒX•ª‚ÌƒTƒCƒY‚É•`‰æ—Ìˆæ‚ğL‚°‚é
+            //åŸç”»åƒã®å ´åˆã¯5*5ãƒã‚¹åˆ†ã®ã‚µã‚¤ã‚ºã«æç”»é ˜åŸŸã‚’åºƒã’ã‚‹
             if (id == ePanelID::eFort)
             {
                 int fort_scale = static_cast<int>(StageData::FORT_CHIP_SIZE / StageData::CHIP_SIZE);
@@ -553,7 +561,7 @@ void InGameScene::Draw() const
             }
 
 
-            // ‰æ–ÊŠO‚Ìƒ^ƒCƒ‹‚Í•`‰æ‚ğƒXƒLƒbƒv
+            // ç”»é¢å¤–ã®ã‚¿ã‚¤ãƒ«ã¯æç”»ã‚’ã‚¹ã‚­ãƒƒãƒ—
             if (x2 < 0 || x1 > 1024) continue;
 
 
@@ -691,7 +699,7 @@ void InGameScene::Draw() const
         }
     }
 
-    //ƒLƒƒƒ‰ƒNƒ^[‚Ì•`‰æicamera_x ‚ğ“n‚·j
+    //ã‚­ãƒ£ãƒ©ã‚¯ã‚¿ãƒ¼ã®æç”»ï¼ˆcamera_x ã‚’æ¸¡ã™ï¼‰
     for (Actor* actor : owned_actors)
     {
         if (!actor) continue;
@@ -702,12 +710,12 @@ void InGameScene::Draw() const
             tag == eActorTag::eItem_OneUpMushroom ||
             dynamic_cast<Coin*>(actor) != nullptr)
         {
-            continue; // ‚·‚Å‚ÉƒXƒe[ƒW‚æ‚è‰œ‚É•`‰æÏ‚İ‚È‚Ì‚ÅƒXƒLƒbƒv
+            continue; // ã™ã§ã«ã‚¹ãƒ†ãƒ¼ã‚¸ã‚ˆã‚Šå¥¥ã«æç”»æ¸ˆã¿ãªã®ã§ã‚¹ã‚­ãƒƒãƒ—
         }
         actor->Draw(camera_x);
     }
 
-    //ƒuƒƒbƒN‚Ì”j•Ğ•`‰æ
+    //ãƒ–ãƒ­ãƒƒã‚¯ã®ç ´ç‰‡æç”»
     if (block_piece != -1)
     {
         for (const auto& piece : block_pieces)
@@ -718,20 +726,20 @@ void InGameScene::Draw() const
         }
     }
 
-    // MARIO & ƒXƒRƒA (X: 200 -> 250, Y: 60/95 -> 30/60)
+    // MARIO & ã‚¹ã‚³ã‚¢ (X: 200 -> 250, Y: 60/95 -> 30/60)
     if (nameMarioSprite && nameMarioSprite->GetHandle() != -1)
     {
         DrawRotaGraph(150, 30, 1.8, 0.0, nameMarioSprite->GetHandle(), TRUE);
     }
     //DrawStringCustom(93, 60, "000000");
 
-    // ƒAƒjƒ[ƒVƒ‡ƒ“ƒRƒCƒ“ & ƒRƒCƒ“–‡” (X: 420/450 -> 420/450, Y: 95 -> 60)
+    // ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ã‚³ã‚¤ãƒ³ & ã‚³ã‚¤ãƒ³æšæ•° (X: 420/450 -> 420/450, Y: 95 -> 60)
     if (coinSprite && coinSprite->GetSize() > 0)
     {
         DrawRotaGraph(380, 60, 1.8, 0.0, (*coinSprite)[coinCurrentFrame], TRUE);
     }
 
-    // WORLD & ƒXƒe[ƒW (X: 650 -> 610, Y: 60/95 -> 30/60)
+    // WORLD & ã‚¹ãƒ†ãƒ¼ã‚¸ (X: 650 -> 610, Y: 60/95 -> 30/60)
     if (worldSprite && worldSprite->GetHandle() != -1)
     {
         DrawRotaGraph(650, 30, 1.8, 0.0, worldSprite->GetHandle(), TRUE);
@@ -746,19 +754,19 @@ void InGameScene::Draw() const
 
     char buf[32];
 
-    int display_time = (int)time_limit; // ®”‚É•ÏŠ·
-    sprintf_s(buf, "%03d", display_time); // 3Œ…ƒ[ƒ–„‚ß•¶š—ñ‚É‚·‚éi—á: 400 ¨ "400"A5 ¨ "005"j
-    DrawStringCustom(930, 30, buf, 2.0);  // ‚Ü‚Æ‚ß‚Ä1‰ñ‚Å•`‰æI
+    int display_time = (int)time_limit; // æ•´æ•°ã«å¤‰æ›
+    sprintf_s(buf, "%03d", display_time); // 3æ¡ã‚¼ãƒ­åŸ‹ã‚æ–‡å­—åˆ—ã«ã™ã‚‹ï¼ˆä¾‹: 400 â†’ "400"ã€5 â†’ "005"ï¼‰
+    DrawStringCustom(930, 30, buf, 2.0);  // ã¾ã¨ã‚ã¦1å›ã§æç”»ï¼
 
-    // ‡@ ƒRƒCƒ“–‡”iƒfƒtƒHƒ‹ƒg‚Ì scale = 2.0, charWidth = 32 ‚È‚Ì‚Å3ˆø”‚ÅOKIj
+    // â‘  ã‚³ã‚¤ãƒ³æšæ•°ï¼ˆãƒ‡ãƒ•ã‚©ãƒ«ãƒˆã® scale = 2.0, charWidth = 32 ãªã®ã§3å¼•æ•°ã§OKï¼ï¼‰
     sprintf_s(buf, "x%02d", coin_count);
     DrawStringCustom(410, 65, buf);
 
-    // ‡A ƒXƒRƒAiŠg‘å—¦‚¾‚¯ 1.93 ‚Éw’èAŠÔŠu‚ÍƒfƒtƒHƒ‹ƒg‚Ì 32j
+    // â‘¡ ã‚¹ã‚³ã‚¢ï¼ˆæ‹¡å¤§ç‡ã ã‘ 1.93 ã«æŒ‡å®šã€é–“éš”ã¯ãƒ‡ãƒ•ã‚©ãƒ«ãƒˆã® 32ï¼‰
     sprintf_s(buf, "%06d", score);
     DrawStringCustom(92, 59, buf, 1.93);
 
-    // ‡B ƒ[ƒ‹ƒh•\‹LiŠÔŠu‚¾‚¯ 40 ‚Éw’èj
+    // â‘¢ ãƒ¯ãƒ¼ãƒ«ãƒ‰è¡¨è¨˜ï¼ˆé–“éš”ã ã‘ 40 ã«æŒ‡å®šï¼‰
     DrawStringCustom(615, 60, "1-1", 2.0);
 
     if (player != nullptr)
@@ -768,11 +776,49 @@ void InGameScene::Draw() const
         DrawStringCustom(20, 100, buf, 2.0);
     }
 
+    // èŠ±ç«ã®æç”»ï¼ˆ3ã‚³ãƒã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ï¼‰
+    if (is_firework_active)
+    {
+        int cx = static_cast<int>(firework_pos.x - camera_x);
+        int cy = static_cast<int>(firework_pos.y);
+
+        if (firework_handle != nullptr)
+        {
+            // 0.45ç§’ã‚’3ã‚³ãƒï¼ˆ0, 1, 2ï¼‰ã«å‡ç­‰å‰²ã‚Šå½“ã¦
+            int frame = static_cast<int>((firework_anim_timer / 0.45f) * 3.0f);
+            if (frame < 0) frame = 0;
+            if (frame > 2) frame = 2;
+
+            // ç”»åƒã‚µã‚¤ã‚ºã«åˆã‚ã›ã¦æ‹¡å¤§ç‡ï¼ˆscaleï¼‰ã‚’èª¿æ•´ã—ã¦ãã ã•ã„ï¼ˆä¾‹: 2.0 ã€œ 3.0ï¼‰
+            double scale = 2.5;
+            DrawRotaGraph(cx, cy, scale, 0.0, (*firework_handle)[frame], TRUE);
+        }
+        else
+        {
+            // ç”»åƒãŒèª­ã¿è¾¼ã¾ã‚Œã¦ã„ãªã„å ´åˆã®ãƒãƒƒã‚¯ã‚¢ãƒƒãƒ—æç”»
+            float progress = firework_anim_timer / 0.45f;
+            int radius = static_cast<int>(10 + progress * 45);
+            unsigned int color = (static_cast<int>(firework_anim_timer * 20) % 2 == 0)
+                ? GetColor(255, 220, 80)
+                : GetColor(255, 100, 80);
+
+            for (int i = 0; i < 8; i++)
+            {
+                double angle = i * (3.14159265 / 4.0);
+                int px = cx + static_cast<int>(std::cos(angle) * radius);
+                int py = cy + static_cast<int>(std::sin(angle) * radius);
+                DrawBox(px - 4, py - 4, px + 4, py + 4, color, TRUE);
+            }
+
+
+        }
+    }
+
 }
 
 void InGameScene::Finalize()
 {
-    //ƒAƒNƒ^‚ğ‰ğ•ú‚·‚é
+    //ã‚¢ã‚¯ã‚¿ã‚’è§£æ”¾ã™ã‚‹
     for (auto actor : owned_actors)
     {
         delete actor;
@@ -891,7 +937,7 @@ eSceneType InGameScene::GetNowSceneType() const
 void InGameScene::LoadStageData(const std::string& csv_path)
 {
     std::ifstream file(csv_path);
-    //‰½‚à‚È‚©‚Á‚½‚ç‚â‚è’¼‚µ
+    //ä½•ã‚‚ãªã‹ã£ãŸã‚‰ã‚„ã‚Šç›´ã—
     if (!file.is_open())
     {
         return;
@@ -911,32 +957,32 @@ void InGameScene::LoadStageData(const std::string& csv_path)
         }
     }
 
-    // LoadStageData() ‚Ìƒ‹[ƒv‚æ‚è‘O‚É•`‰æƒ`ƒbƒvƒTƒCƒY‚ğ’è‹`
+    // LoadStageData() ã®ãƒ«ãƒ¼ãƒ—ã‚ˆã‚Šå‰ã«æç”»ãƒãƒƒãƒ—ã‚µã‚¤ã‚ºã‚’å®šç¾©
     const float draw_chip_size = 768.0f / 14.0f;
 
-    //CSV‚Ìs‚ğ1s‚¸‚Â“Ç‚İ‚Ş
+    //CSVã®è¡Œã‚’1è¡Œãšã¤èª­ã¿è¾¼ã‚€
     std::string line;
     int y = 0;
     int max_x = 0;
 
     while (std::getline(file, line))
     {
-        //‹ós‚ÍƒXƒLƒbƒv
+        //ç©ºè¡Œã¯ã‚¹ã‚­ãƒƒãƒ—
         if (line.empty())
         {
             continue;
         }
-        //CSV‚Ìs‚ğƒJƒ“ƒ}•ªŠ„‚Åˆ—
+        //CSVã®è¡Œã‚’ã‚«ãƒ³ãƒåˆ†å‰²ã§å‡¦ç†
         std::stringstream ss(line);
         std::string cell;
         int x = 0;
 
-        //CSV‚ÌƒZƒ‹‚ğ1‚Â‚¸‚Âˆ—
+        //CSVã®ã‚»ãƒ«ã‚’1ã¤ãšã¤å‡¦ç†
         while (std::getline(ss, cell, ','))
         {
             if (!cell.empty())
             {
-                //ƒXƒe[ƒWƒf[ƒ^‚ÌÀ•WŒvZ
+                //ã‚¹ãƒ†ãƒ¼ã‚¸ãƒ‡ãƒ¼ã‚¿ã®åº§æ¨™è¨ˆç®—
                 Vector2 pos(
                     StageData::STAGE_OFFSET_X + x * StageData::CHIP_SIZE,
                     StageData::STAGE_OFFSET_Y + y * StageData::CHIP_SIZE
@@ -962,7 +1008,7 @@ void InGameScene::LoadStageData(const std::string& csv_path)
                 }
                 else if (cell == "5")
                 {
-                    // ƒ}ƒX‚Ì’†SÀ•W‚ğŒvZ‚µ‚ÄƒNƒŠƒ{[‚ğ¶¬
+                    // ãƒã‚¹ã®ä¸­å¿ƒåº§æ¨™ã‚’è¨ˆç®—ã—ã¦ã‚¯ãƒªãƒœãƒ¼ã‚’ç”Ÿæˆ
                     Vector2 enemy_pos(
                         (x + 0.5f) * draw_chip_size,
                         (y + 0.5f) * draw_chip_size
@@ -973,7 +1019,7 @@ void InGameScene::LoadStageData(const std::string& csv_path)
                 }
                 else if (cell == "6")
                 {
-                    // ƒ}ƒX‚Ì’†SÀ•W‚ğŒvZ‚µ‚ÄƒmƒRƒmƒR‚ğ¶¬
+                    // ãƒã‚¹ã®ä¸­å¿ƒåº§æ¨™ã‚’è¨ˆç®—ã—ã¦ãƒã‚³ãƒã‚³ã‚’ç”Ÿæˆ
                     Vector2 enemy_pos(
                         (x + 0.5f) * draw_chip_size,
                         (y + 0.5f) * draw_chip_size
@@ -1058,14 +1104,14 @@ void InGameScene::LoadStageData(const std::string& csv_path)
             }
             x++;
         }
-        //ˆê”Ô’·‚¢s‚Ì—ñ”‚ğ•Û‘¶
+        //ä¸€ç•ªé•·ã„è¡Œã®åˆ—æ•°ã‚’ä¿å­˜
         if (x > max_x)
         {
             max_x = x;
         }
         y++;
     }
-    //ƒXƒe[ƒW‚Ì‰¡•‚ğ•Û‘¶
+    //ã‚¹ãƒ†ãƒ¼ã‚¸ã®æ¨ªå¹…ã‚’ä¿å­˜
     stage_max_gx = max_x;
 }
 
@@ -1073,10 +1119,10 @@ void InGameScene::LoadBackgroundData()
 {
     std::string back_stage = "assets/data/mario_clouds_hills_bushes_only.csv";
     std::ifstream file(back_stage);
-    //ŠJ‚¯‚È‚©‚Á‚½‚ç‚â‚è’¼‚µ
+    //é–‹ã‘ãªã‹ã£ãŸã‚‰ã‚„ã‚Šç›´ã—
     if (!file.is_open())
     {
-        OutputDebugStringA("CSVƒtƒ@ƒCƒ‹‚Ì“Ç‚İ‚İ‚É¸”s‚µ‚Ü‚µ‚½");
+        OutputDebugStringA("CSVãƒ•ã‚¡ã‚¤ãƒ«ã®èª­ã¿è¾¼ã¿ã«å¤±æ•—ã—ã¾ã—ãŸ");
         return;
     }
     bg_data.clear();
@@ -1084,22 +1130,22 @@ void InGameScene::LoadBackgroundData()
 
     while (std::getline(file, line))
     {
-        //‹ós‚ÍƒXƒLƒbƒv
+        //ç©ºè¡Œã¯ã‚¹ã‚­ãƒƒãƒ—
         if (line.empty())
         {
             continue;
         }
-        //CSV‚Ìs‚ğƒJƒ“ƒ}•ªŠ„‚Åˆ—
+        //CSVã®è¡Œã‚’ã‚«ãƒ³ãƒåˆ†å‰²ã§å‡¦ç†
         std::stringstream ss(line);
-        //CSV‚ÌƒZƒ‹‚ğ1‚Â‚¸‚Âˆ—
+        //CSVã®ã‚»ãƒ«ã‚’1ã¤ãšã¤å‡¦ç†
         std::string cell;
-        //CSV‚Ìs‚ğŠi”[‚·‚éƒxƒNƒ^[
+        //CSVã®è¡Œã‚’æ ¼ç´ã™ã‚‹ãƒ™ã‚¯ã‚¿ãƒ¼
         std::vector<std::string> row;
 
-        //SCV‚ÌƒZƒ‹‚ğ‚P‚Â‚¸‚Âˆ—
+        //SCVã®ã‚»ãƒ«ã‚’ï¼‘ã¤ãšã¤å‡¦ç†
         while (std::getline(ss, cell, ','))
         {
-            //‹óƒZƒ‹‚ÍƒXƒLƒbƒv
+            //ç©ºã‚»ãƒ«ã¯ã‚¹ã‚­ãƒƒãƒ—
             row.push_back(cell);
         }
         bg_data.push_back(row);
@@ -1118,12 +1164,12 @@ void InGameScene::PlayUpdate(float delta_second)
     animation_time += delta_second;
     Animation();
 
-    //ƒAƒNƒ^‚ÌXV
+    //ã‚¢ã‚¯ã‚¿ã®æ›´æ–°
     for (auto actor : owned_actors)
     {
         if (actor)
         {
-            // “GƒLƒƒƒ‰‚ÍƒJƒƒ‰‚Ì‰E’[•t‹ß‚É“ü‚é‚Ü‚Å‘Ò‹@iƒ}ƒŠƒI‚ª‹ß‚Ã‚­‘O‚ÉŒŠ‚Ö—‚¿‚é‚Ì‚ğ–h‚®j
+            // æ•µã‚­ãƒ£ãƒ©ã¯ã‚«ãƒ¡ãƒ©ã®å³ç«¯ä»˜è¿‘ã«å…¥ã‚‹ã¾ã§å¾…æ©Ÿï¼ˆãƒãƒªã‚ªãŒè¿‘ã¥ãå‰ã«ç©´ã¸è½ã¡ã‚‹ã®ã‚’é˜²ãï¼‰
             if (actor->GetActorTag() == eActorTag::eEnemy)
             {
                 if (actor->GetLocation().x > camera_x + screen_width + 64.0f)
@@ -1136,7 +1182,7 @@ void InGameScene::PlayUpdate(float delta_second)
         }
     }
 
-    // ƒJƒƒ‰’Ç]ˆ—
+    // ã‚«ãƒ¡ãƒ©è¿½å¾“å‡¦ç†
     if (player != nullptr)
     {
         if (is_underground == true)
@@ -1147,13 +1193,13 @@ void InGameScene::PlayUpdate(float delta_second)
         {
             const float center_x = screen_width * 0.5f;
 
-            // ƒ}ƒŠƒI‚ª‰æ–Ê’†‰›‚æ‚è‰E‚Éi‚ñ‚¾‚çƒJƒƒ‰‚ği‚ß‚éi¶ƒXƒNƒ[ƒ‹‚Í‚µ‚È‚¢–{•Òd—lj
+            // ãƒãƒªã‚ªãŒç”»é¢ä¸­å¤®ã‚ˆã‚Šå³ã«é€²ã‚“ã ã‚‰ã‚«ãƒ¡ãƒ©ã‚’é€²ã‚ã‚‹ï¼ˆå·¦ã‚¹ã‚¯ãƒ­ãƒ¼ãƒ«ã¯ã—ãªã„æœ¬ç·¨ä»•æ§˜ï¼‰
             if (player->GetLocation().x - camera_x > center_x)
             {
                 camera_x = player->GetLocation().x - center_x;
             }
 
-            // ƒXƒe[ƒW‰E’[‚ÌƒXƒNƒ[ƒ‹ãŒÀistage_map‚Ì‰¡••ª‚Ü‚Åj
+            // ã‚¹ãƒ†ãƒ¼ã‚¸å³ç«¯ã®ã‚¹ã‚¯ãƒ­ãƒ¼ãƒ«ä¸Šé™ï¼ˆstage_mapã®æ¨ªå¹…åˆ†ã¾ã§ï¼‰
             const float draw_chip_size = 768.0f / 14.0f;
             float max_camera_x = (stage_max_gx * draw_chip_size) - screen_width;
             if (max_camera_x < 0.0f)
@@ -1166,7 +1212,7 @@ void InGameScene::PlayUpdate(float delta_second)
             }
            
 
-            // ƒ}ƒŠƒI‚ªƒJƒƒ‰‚Ì¶’[‚æ‚èŒã‚ë‚É–ß‚ê‚È‚¢‚æ‚¤‚É§ŒÀ
+            // ãƒãƒªã‚ªãŒã‚«ãƒ¡ãƒ©ã®å·¦ç«¯ã‚ˆã‚Šå¾Œã‚ã«æˆ»ã‚Œãªã„ã‚ˆã†ã«åˆ¶é™
             if (player->GetLocation().x < camera_x + 16.0f)
             {
                 Vector2 pos = player->GetLocation();
@@ -1176,19 +1222,19 @@ void InGameScene::PlayUpdate(float delta_second)
         }
     }
 
-    //“yŠÇ‚É“ü‚é”»’è
+    //åœŸç®¡ã«å…¥ã‚‹åˆ¤å®š
     if (!is_underground && player != nullptr)
     {
         const float draw_chip_size = 768.0f / 14.0f;
         Vector2 p_pos = player->GetLocation();
 
-        //ƒvƒŒƒCƒ„[‚ÌŒ»İˆÊ’u‚ğæ“¾
+        //ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®ç¾åœ¨ä½ç½®ã‚’å–å¾—
         int grid_x = static_cast<int>(p_pos.x / draw_chip_size);
 
-        //’n‰ºs‚«‚Ì“yŠÇ‚Éæ‚Á‚Ä‚¢‚é‚©”»’è
+        //åœ°ä¸‹è¡Œãã®åœŸç®¡ã«ä¹—ã£ã¦ã„ã‚‹ã‹åˆ¤å®š
         bool on_target_pipe = (grid_x >= 57 && grid_x <= 58) && (p_pos.y < 10.0f * draw_chip_size);
 
-        //‰ºƒL[‚ğ‰Ÿ‚µ‚½‚ç’n‰ºƒXƒe[ƒW‚Ö
+        //ä¸‹ã‚­ãƒ¼ã‚’æŠ¼ã—ãŸã‚‰åœ°ä¸‹ã‚¹ãƒ†ãƒ¼ã‚¸ã¸
         if (on_target_pipe && (CheckHitKey(KEY_INPUT_DOWN)))
         {
             ChangeStage();
@@ -1200,14 +1246,14 @@ void InGameScene::PlayUpdate(float delta_second)
         const float draw_under_chip_size = 16.0f / 15.0f;
         Vector2 p_pos = player->GetLocation();
 
-        //ƒvƒŒƒCƒ„[‚ÌŒ»İˆÊ’u‚ğæ“¾
+        //ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®ç¾åœ¨ä½ç½®ã‚’å–å¾—
         int grid_x = static_cast<int>(p_pos.x / draw_under_chip_size);
         int grid_y = static_cast<int>(p_pos.y / draw_under_chip_size);
 
-        //’nãs‚«‚Ì“yŠÇ‚ÉG‚ê‚Ä‚¢‚é‚©”»’è
+        //åœ°ä¸Šè¡Œãã®åœŸç®¡ã«è§¦ã‚Œã¦ã„ã‚‹ã‹åˆ¤å®š
         bool on_target_pipe = (grid_x == 646) && ((grid_y >= 638 && grid_y <= 639)||(grid_y>=608&&grid_y<=609));
 
-        //‰EƒL[‚ğ‰Ÿ‚µ‚½‚ç’nã‚Ö
+        //å³ã‚­ãƒ¼ã‚’æŠ¼ã—ãŸã‚‰åœ°ä¸Šã¸
         if (on_target_pipe && (CheckHitKey(KEY_INPUT_RIGHT)))
         {
             ChangeStage();
@@ -1216,7 +1262,7 @@ void InGameScene::PlayUpdate(float delta_second)
     }
     CheckCollision();
 
-    // ’×‚êI‚í‚Á‚½ƒNƒŠƒ{[EŒŠ‚É—‚¿‚½“GEæ“¾‚³‚ê‚½ƒAƒCƒeƒ€‚ğíœ
+    // æ½°ã‚Œçµ‚ã‚ã£ãŸã‚¯ãƒªãƒœãƒ¼ãƒ»ç©´ã«è½ã¡ãŸæ•µãƒ»å–å¾—ã•ã‚ŒãŸã‚¢ã‚¤ãƒ†ãƒ ã‚’å‰Šé™¤
     for (auto it = owned_actors.begin(); it != owned_actors.end(); )
     {
         Actor* actor = *it;
@@ -1228,14 +1274,14 @@ void InGameScene::PlayUpdate(float delta_second)
 
             if (tag == eActorTag::eEnemy)
             {
-                // ŒŠ‚Ì‰º‚Ö—‚¿‚½‚çA‚Ü‚½‚Íƒtƒ@ƒCƒ„[ƒ{[ƒ‹“™‚Å€–SieDeadj‚µ‚½‚çíœ
+                // ç©´ã®ä¸‹ã¸è½ã¡ãŸã‚‰ã€ã¾ãŸã¯ãƒ•ã‚¡ã‚¤ãƒ¤ãƒ¼ãƒœãƒ¼ãƒ«ç­‰ã§æ­»äº¡ï¼ˆeDeadï¼‰ã—ãŸã‚‰å‰Šé™¤
                 if (actor->GetLocation().y > 768.0f + 100.0f || actor->GetActorState() == eActorState::eDead)
                 {
                     should_delete = true;
                 }
                 else
                 {
-                    // ’×‚ê‚Äƒ^ƒCƒ}[‚ª0‚É‚È‚Á‚½ƒNƒŠƒ{[‚ğíœ
+                    // æ½°ã‚Œã¦ã‚¿ã‚¤ãƒãƒ¼ãŒ0ã«ãªã£ãŸã‚¯ãƒªãƒœãƒ¼ã‚’å‰Šé™¤
                     Kuribo* k = dynamic_cast<Kuribo*>(actor);
                     if (k != nullptr && k->IsDead())
                     {
@@ -1243,12 +1289,12 @@ void InGameScene::PlayUpdate(float delta_second)
                     }
                 }
             }
-            // š’Ç‰ÁFæ“¾‚³‚ê‚½EŒŠ‚É—‚¿‚½ƒAƒCƒeƒ€ieDeadj‚ğíœ
+            // â˜…è¿½åŠ ï¼šå–å¾—ã•ã‚ŒãŸãƒ»ç©´ã«è½ã¡ãŸã‚¢ã‚¤ãƒ†ãƒ ï¼ˆeDeadï¼‰ã‚’å‰Šé™¤
             else if (tag == eActorTag::eItem_Mushroom ||
                 tag == eActorTag::eItem_FireFlower ||
                 tag == eActorTag::eItem_SuperStar ||
                 tag == eActorTag::eItem_OneUpMushroom ||
-                tag == eActorTag::eFireBall) // š‚±‚Ì1s‚ğ’Ç‰Á
+                tag == eActorTag::eFireBall) // â˜…ã“ã®1è¡Œã‚’è¿½åŠ 
             {
                 if (actor->GetActorState() == eActorState::eDead)
                 {
@@ -1269,7 +1315,7 @@ void InGameScene::PlayUpdate(float delta_second)
         }
     }
 
-    //ƒuƒƒbƒN”j•Ğ‚ÌˆÚ“®E‰ñ“]
+    //ãƒ–ãƒ­ãƒƒã‚¯ç ´ç‰‡ã®ç§»å‹•ãƒ»å›è»¢
     for (auto it = block_pieces.begin();it != block_pieces.end();)
     {
         it->vel.y += 1400.0f * delta_second;
@@ -1277,7 +1323,7 @@ void InGameScene::PlayUpdate(float delta_second)
         it->pos.y += it->vel.y * delta_second;
         it->angle += it->rot_vel * delta_second;
 
-        //‰æ–ÊŠO‚És‚Á‚½‚çÁ‚·
+        //ç”»é¢å¤–ã«è¡Œã£ãŸã‚‰æ¶ˆã™
         if (it->pos.y > 820.0f)
         {
             it = block_pieces.erase(it);
@@ -1288,11 +1334,11 @@ void InGameScene::PlayUpdate(float delta_second)
         }
     }
     // --------------------------------
-// ƒS[ƒ‹‰‰o•‚¨é‚ÌŠø‚ÌXV
+// ã‚´ãƒ¼ãƒ«æ¼”å‡ºï¼†èŠ±ç«ï¼†ãŠåŸã®æ——ã®æ›´æ–°
 // --------------------------------
     if (player != nullptr)
     {
-        // 1. ƒ|[ƒ‹‚É’Í‚Ü‚Á‚½uŠÔ‚ÌSEÄ¶‚ÆƒXƒRƒA‰ÁZ
+        // 1. ãƒãƒ¼ãƒ«ã«æ´ã¾ã£ãŸç¬é–“ã®SEå†ç”Ÿãƒ»ã‚¹ã‚³ã‚¢åŠ ç®—ãƒ»èŠ±ç«æ•°ã®åˆ¤å®š
         if (player->ConsumePoleTouch())
         {
             score += 400;
@@ -1303,9 +1349,23 @@ void InGameScene::PlayUpdate(float delta_second)
             {
                 PlaySoundMem(se_poletouch_handle, DX_PLAYTYPE_BACK);
             }
+
+            // ã‚´ãƒ¼ãƒ«æ™‚ã®æ®‹ã‚Šæ™‚é–“ã®1ã®ä½ã‚’åˆ¤å®šï¼ˆ1, 3, 6 ãªã‚‰ãã®æ•°ã ã‘èŠ±ç«ã‚’ä¸Šã’ã‚‹ï¼‰
+            int last_digit = static_cast<int>(time_limit) % 10;
+            if (last_digit == 1 || last_digit == 3 || last_digit == 6)
+            {
+                firework_total_count = last_digit;
+            }
+            else
+            {
+                firework_total_count = 0;
+            }
+            firework_launched_count = 0;
+            firework_timer = 0.0f;
+            is_firework_active = false;
         }
 
-        // 2. ƒ|[ƒ‹‚ğ~‚è‚Ä‚¨é‚Ö•à‚«n‚ß‚½uŠÔ‚ÉƒNƒŠƒAƒtƒ@ƒ“ƒtƒ@[ƒŒÄ¶
+        // 2. ãƒãƒ¼ãƒ«ã‚’é™ã‚Šã¦ãŠåŸã¸æ­©ãå§‹ã‚ãŸç¬é–“ã«ã‚¯ãƒªã‚¢ãƒ•ã‚¡ãƒ³ãƒ•ã‚¡ãƒ¼ãƒ¬å†ç”Ÿ
         if (player->ConsumeGoalWalk())
         {
             if (se_poletouch_handle != -1) { StopSoundMem(se_poletouch_handle); }
@@ -1322,7 +1382,7 @@ void InGameScene::PlayUpdate(float delta_second)
             }
         }
 
-        // 3. ƒtƒ@ƒ“ƒtƒ@[ƒŒ‚ª–Â‚èn‚ß‚é‚Æ“¯‚Éƒ^ƒCƒ€ƒ{[ƒiƒXic‚èŠÔƒJƒEƒ“ƒgƒ_ƒEƒ“j‚ğŠJnI
+        // 3. ãƒ•ã‚¡ãƒ³ãƒ•ã‚¡ãƒ¼ãƒ¬ãŒé³´ã‚Šå§‹ã‚ã‚‹ã¨åŒæ™‚ã«ã‚¿ã‚¤ãƒ ãƒœãƒ¼ãƒŠã‚¹ï¼ˆæ®‹ã‚Šæ™‚é–“ã‚«ã‚¦ãƒ³ãƒˆãƒ€ã‚¦ãƒ³ï¼‰ã‚’é–‹å§‹ï¼
         if (is_goal_se_played)
         {
             goal_clear_timer += delta_second;
@@ -1331,7 +1391,7 @@ void InGameScene::PlayUpdate(float delta_second)
             {
                 time_bonus_timer += delta_second;
 
-                // 0.015•b‚²‚Æ‚É1‚¸‚ÂŒ¸‚ç‚·ic‚èŠÔ‚É‰‚¶‚ÄƒXƒs[ƒh‚ğ•Ï‚¦‚½‚¢ê‡‚Í‚±‚±‚ğ’²®j
+                // 0.015ç§’ã”ã¨ã«1ãšã¤æ¸›ã‚‰ã™
                 const float count_interval = 0.015f;
                 while (time_bonus_timer >= count_interval && static_cast<int>(time_limit) > 0)
                 {
@@ -1341,71 +1401,152 @@ void InGameScene::PlayUpdate(float delta_second)
                     {
                         time_limit = 0.0f;
                     }
-                    score += 50; // 1•bi1ƒJƒEƒ“ƒgj‚É‚Â‚«ƒXƒRƒA‚ğ50‰ÁZ
+                    score += 50; // 1ç§’ï¼ˆ1ã‚«ã‚¦ãƒ³ãƒˆï¼‰ã«ã¤ãã‚¹ã‚³ã‚¢ã‚’50åŠ ç®—
                 }
             }
             else
             {
-                // ¬”“_ˆÈ‰º‚Ì’[”‚àãY—í‚É0‚É‚·‚é
+                // å°æ•°ç‚¹ä»¥ä¸‹ã®ç«¯æ•°ã‚‚ç¶ºéº—ã«0ã«ã™ã‚‹
                 time_limit = 0.0f;
             }
         }
 
-        // 4. ƒ}ƒŠƒI‚ª‚¨é‚É“ü‚Á‚½iGoal_ClearjŒã‚Ì‰‰o
+        // 4. ãƒãƒªã‚ªãŒãŠåŸã«å…¥ã£ãŸï¼ˆGoal_Clearï¼‰å¾Œã®æ¼”å‡º
         if (player->IsGoalClear())
         {
-            // uƒtƒ@ƒ“ƒtƒ@[ƒŒÄ¶I—¹v‚©‚Âuc‚èŠÔ‚ª0‚É‚È‚Á‚½v‚Ì‚·‚×‚Ä‚ğ–‚½‚µ‚½‚©”»’è
+            // ã€Œãƒ•ã‚¡ãƒ³ãƒ•ã‚¡ãƒ¼ãƒ¬å†ç”Ÿçµ‚äº†ã€ã‹ã¤ã€Œæ®‹ã‚Šæ™‚é–“ãŒ0ã«ãªã£ãŸã€ã®ã™ã¹ã¦ã‚’æº€ãŸã—ãŸã‹åˆ¤å®š
             bool is_se_finished = (goal_clear_timer >= 1.0f) &&
                 (se_goal_handle == -1 || CheckSoundMem(se_goal_handle) == 0);
             bool is_time_bonus_finished = (static_cast<int>(time_limit) <= 0);
 
-            // ‚·‚×‚ÄŠ®—¹Œã‚É‚¨é‚ÌŠø‚ğo‚·
             if (is_time_bonus_finished && is_se_finished)
             {
-                // Å‰‚É1‰ñ‚¾‚¯‚¨éieFortj‚ÌˆÊ’u‚ğ’T‚µ‚ÄŠø‚Ì‰ŠúÀ•W‚ğƒZƒbƒg
-                if (!is_fort_flag_active)
+                // --- èŠ±ç«æ¼”å‡ºï¼ˆfirework_total_count ãŒ 1, 3, 6 ã®å ´åˆï¼‰ ---
+                if (firework_launched_count < firework_total_count || is_firework_active)
                 {
-                    is_fort_flag_active = true;
-                    const float draw_chip_size = 768.0f / 14.0f;
-                    const float fort_scale = StageData::FORT_CHIP_SIZE / StageData::CHIP_SIZE; // 5.0f
-                    const auto& map = StageData::Get()->GetAll();
+                    firework_timer += delta_second;
 
-                    for (int gy = 0; gy < static_cast<int>(map.size()); gy++)
+                    // 0.65ç§’ã”ã¨ã«æ¬¡ã®èŠ±ç«ã‚’æ‰“ã¡ä¸Šã’ã‚‹
+                    if (firework_launched_count < firework_total_count && firework_timer >= 0.65f)
                     {
-                        for (int gx = 0; gx < static_cast<int>(map[gy].size()); gx++)
+                        firework_timer = 0.0f;
+                        firework_launched_count++;
+                        is_firework_active = true;
+                        firework_anim_timer = 0.0f;
+
+                        // ã‚¹ã‚³ã‚¢500ç‚¹åŠ ç®—
+                        score += 500;
+
+                        // èŠ±ç«SEãŒå†ç”Ÿä¸­ã§ãªã‘ã‚Œã°é³´ã‚‰ã™ï¼ˆéŸ³ã®å¤šé‡é‡ãªã‚Šé˜²æ­¢ï¼‰
+                        if (se_6consecutivefireworks_handle != -1 &&
+                            CheckSoundMem(se_6consecutivefireworks_handle) == 0)
                         {
-                            if (map[gy][gx] == ePanelID::eFort)
+                            PlaySoundMem(se_6consecutivefireworks_handle, DX_PLAYTYPE_BACK);
+                        }
+
+                        // ãŠåŸã®ä¸Šç©ºã®6ç®‡æ‰€ã®å€™è£œåº§æ¨™ã‹ã‚‰ã€æ‰“ã¡ä¸Šã’ç•ªå·ã”ã¨ã«é•ã†å ´æ‰€ã¸å‡ºç¾ã•ã›ã‚‹
+                        const float draw_chip_size = 768.0f / 14.0f;
+                        const float fort_scale = StageData::FORT_CHIP_SIZE / StageData::CHIP_SIZE;
+                        const auto& map = StageData::Get()->GetAll();
+
+                        // ãŠåŸã®ä¸­å¿ƒã‹ã‚‰ã®ã‚ªãƒ•ã‚»ãƒƒãƒˆãƒ†ãƒ¼ãƒ–ãƒ«ï¼ˆ6ç™ºã™ã¹ã¦åˆ¥ã€…ã®å ´æ‰€ã«å‡ºã‚‹ï¼‰
+                        const float offset_x_table[6] = { -110.0f,  90.0f, -20.0f, -140.0f, 120.0f,  10.0f };
+                        const float offset_y_table[6] = { -20.0f, -50.0f, -90.0f,  -70.0f, -10.0f, -40.0f };
+                        int idx = (firework_launched_count - 1) % 6;
+
+                        bool found_fort = false;
+                        for (int gy = 0; gy < static_cast<int>(map.size()); gy++)
+                        {
+                            for (int gx = 0; gx < static_cast<int>(map[gy].size()); gx++)
                             {
-                                // ‚¨éi5~5ƒ}ƒXj‚Ì‰¡•ûŒü‚Ç^‚ñ’†‚ÌXÀ•W
-                                fort_flag_pos.x = (gx + fort_scale * 0.5f) * draw_chip_size;
-                                // Å‰‚Í‰®ª‚Ì’†‚É‰B‚µ‚Ä‚¨‚­i­‚µ‰º‚ÌˆÊ’uj
-                                fort_flag_pos.y = (gy + 0.5f) * draw_chip_size;
-                                // ‰®ª‚Ì‚Ä‚Á‚Ø‚ñigyj‚æ‚è1ƒ}ƒXã‚Éo‚½‚‚³‚ğƒS[ƒ‹‚É‚·‚é
-                                fort_flag_goal_y = (gy - 1.0f) * draw_chip_size;
-                                break;
+                                if (map[gy][gx] == ePanelID::eFort)
+                                {
+                                    firework_pos.x = (gx + fort_scale * 0.5f) * draw_chip_size + offset_x_table[idx];
+                                    firework_pos.y = (gy - 2.2f) * draw_chip_size + offset_y_table[idx];
+                                    found_fort = true;
+                                    break;
+                                }
+                            }
+                            if (found_fort) break;
+                        }
+                    }
+
+                    // è¡¨ç¤ºä¸­ã®èŠ±ç«ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³æ›´æ–°ï¼ˆ0.50ç§’é–“è¡¨ç¤ºã—ã¦æ¶ˆãˆã‚‹ï¼‰
+                    if (is_firework_active)
+                    {
+                        firework_anim_timer += delta_second;
+                        if (firework_anim_timer >= 0.50f)
+                        {
+                            is_firework_active = false;
+
+                            // æœ€å¾Œã®1ç™ºã®è¡¨ç¤ºãŒçµ‚ã‚ã£ãŸã‚‰ã€é€£ç¶šèŠ±ç«SEã®æ®‹ã‚Šã‚’æ­¢ã‚ã‚‹
+                            if (firework_launched_count >= firework_total_count &&
+                                se_6consecutivefireworks_handle != -1)
+                            {
+                                StopSoundMem(se_6consecutivefireworks_handle);
                             }
                         }
-                        if (fort_flag_goal_y != 0.0f) break;
-                    }
-                    goal_clear_timer = 100.0f; // Šøã¸Œã‚Ì—]‰CŒv‘ª—p‚ÉƒŠƒZƒbƒg
-                }
-
-                // ‚¨é‚ÌŠø‚ğ–Ú•W‚Ì‚‚³‚Ü‚Å­‚µ‚¸‚Âã‚Ö‚¹‚èã‚°‚é
-                if (fort_flag_pos.y > fort_flag_goal_y)
-                {
-                    fort_flag_pos.y -= 60.0f * delta_second; // ã¸ƒXƒs[ƒhipx/•bj
-                    if (fort_flag_pos.y < fort_flag_goal_y)
-                    {
-                        fort_flag_pos.y = fort_flag_goal_y;
                     }
                 }
+                // --- èŠ±ç«ãŒã™ã¹ã¦çµ‚ã‚ã£ãŸã‚ã¨ã«ãŠåŸã®æ——ã‚’å‡ºã™ ---
                 else
                 {
-                    // 5. Šø‚ªŠ®‘S‚Éã‚ª‚è‚«‚Á‚Ä‚©‚ç0.8•b‚Ì—]‰C‚ğ‚¨‚¢‚Äƒ^ƒCƒgƒ‹‚Ö‘JˆÚ
-                    goal_clear_timer += delta_second;
-                    if (goal_clear_timer >= 100.8f)
+                    // æœ€åˆã«1å›ã ã‘ãŠåŸï¼ˆeFortï¼‰ã®ä½ç½®ã‚’æ¢ã—ã¦æ——ã®åˆæœŸåº§æ¨™ã‚’ã‚»ãƒƒãƒˆ
+                    if (!is_fort_flag_active)
                     {
-                        ChangeGameState(eGameState::eTitle);
+                        is_fort_flag_active = true;
+                        const float draw_chip_size = 768.0f / 14.0f;
+                        const float fort_scale = StageData::FORT_CHIP_SIZE / StageData::CHIP_SIZE; // 5.0f
+                        const auto& map = StageData::Get()->GetAll();
+
+                        bool found_fort = false;
+                        for (int gy = 0; gy < static_cast<int>(map.size()); gy++)
+                        {
+                            for (int gx = 0; gx < static_cast<int>(map[gy].size()); gx++)
+                            {
+                                if (map[gy][gx] == ePanelID::eFort)
+                                {
+                                    // ãŠåŸï¼ˆ5Ã—5ãƒã‚¹ï¼‰ã®æ¨ªæ–¹å‘ã©çœŸã‚“ä¸­ã®Xåº§æ¨™
+                                    fort_flag_pos.x = (gx + fort_scale * 0.5f) * draw_chip_size;
+                                    // æœ€åˆã¯å±‹æ ¹ã®ä¸­ã«éš ã—ã¦ãŠãï¼ˆå°‘ã—ä¸‹ã®ä½ç½®ï¼‰
+                                    fort_flag_pos.y = (gy + 0.8f) * draw_chip_size;
+                                    // å±‹æ ¹ã®ã¦ã£ãºã‚“ï¼ˆgyï¼‰ã‚ˆã‚Š1ãƒã‚¹ä¸Šã«å‡ºãŸé«˜ã•ã‚’ã‚´ãƒ¼ãƒ«ã«ã™ã‚‹
+                                    fort_flag_goal_y = (gy - 0.8f) * draw_chip_size;
+                                    found_fort = true;
+                                    break;
+                                }
+                            }
+                            if (found_fort) break;
+                        }
+
+                        // ä¸‡ãŒä¸€ eFort ãŒè¦‹ã¤ã‹ã‚‰ãªã‹ã£ãŸå ´åˆã®å®‰å…¨ç­–
+                        if (!found_fort && player != nullptr)
+                        {
+                            fort_flag_pos.x = player->GetLocation().x;
+                            fort_flag_pos.y = player->GetLocation().y;
+                            fort_flag_goal_y = fort_flag_pos.y - 100.0f;
+                        }
+
+                        goal_clear_timer = 100.0f; // æ——ä¸Šæ˜‡å¾Œã®ä½™éŸ»è¨ˆæ¸¬ç”¨ã«ãƒªã‚»ãƒƒãƒˆ
+                    }
+
+                    // ãŠåŸã®æ——ã‚’ç›®æ¨™ã®é«˜ã•ã¾ã§å°‘ã—ãšã¤ä¸Šã¸ã›ã‚Šä¸Šã’ã‚‹
+                    if (fort_flag_pos.y > fort_flag_goal_y)
+                    {
+                        fort_flag_pos.y -= 80.0f * delta_second; // ä¸Šæ˜‡ã‚¹ãƒ”ãƒ¼ãƒ‰ï¼ˆpx/ç§’ï¼‰
+                        if (fort_flag_pos.y < fort_flag_goal_y)
+                        {
+                            fort_flag_pos.y = fort_flag_goal_y;
+                        }
+                    }
+                    else
+                    {
+                        // 5. æ——ãŒå®Œå…¨ã«ä¸ŠãŒã‚Šãã£ã¦ã‹ã‚‰1.2ç§’ã®ä½™éŸ»ã‚’ãŠã„ã¦ã‚¿ã‚¤ãƒˆãƒ«ã¸é·ç§»
+                        goal_clear_timer += delta_second;
+                        if (goal_clear_timer >= 103.2f)
+                        {
+                            ChangeGameState(eGameState::eResult);
+                        }
                     }
                 }
             }
@@ -1419,7 +1560,7 @@ void InGameScene::CheckCollision()
 {
     const float draw_chip_size = 768.0f / 14.0f;
     // ==========================================
-    // 1. ƒ}ƒŠƒI‚Æ“G‚Ì“–‚½‚è”»’èi“¥‚İ‚Â‚¯Eƒ_ƒ[ƒWj
+    // 1. ãƒãƒªã‚ªã¨æ•µã®å½“ãŸã‚Šåˆ¤å®šï¼ˆè¸ã¿ã¤ã‘ãƒ»ãƒ€ãƒ¡ãƒ¼ã‚¸ï¼‰
     // ==========================================
     if (player != nullptr)
     {
@@ -1482,7 +1623,7 @@ void InGameScene::CheckCollision()
     }
 
     // ==========================================
-    // 2. ƒ}ƒŠƒI‚ÆƒAƒCƒeƒ€‚Ì“–‚½‚è”»’è
+    // 2. ãƒãƒªã‚ªã¨ã‚¢ã‚¤ãƒ†ãƒ ã®å½“ãŸã‚Šåˆ¤å®š
     // ==========================================
     if (player != nullptr)
     {
@@ -1520,7 +1661,7 @@ void InGameScene::CheckCollision()
     }
 
     // ==========================================
-    // 3. “G“¯m‚Ì“–‚½‚è”»’èi”½“]EŠŠ‘–b—…‚Ì‚È‚¬“|‚µj
+    // 3. æ•µåŒå£«ã®å½“ãŸã‚Šåˆ¤å®šï¼ˆåè»¢ãƒ»æ»‘èµ°ç”²ç¾…ã®ãªãå€’ã—ï¼‰
     // ==========================================
     const float hit_dist = draw_chip_size * 0.85f;
 
@@ -1585,7 +1726,7 @@ void InGameScene::CheckCollision()
     }
 
     // ==========================================
-    // 4. ƒtƒ@ƒCƒ„[ƒ{[ƒ‹‚Æ“G‚Ì“–‚½‚è”»’è
+    // 4. ãƒ•ã‚¡ã‚¤ãƒ¤ãƒ¼ãƒœãƒ¼ãƒ«ã¨æ•µã®å½“ãŸã‚Šåˆ¤å®š
     // ==========================================
     for (Actor* fb : owned_actors)
     {
@@ -1608,18 +1749,18 @@ void InGameScene::CheckCollision()
 
             if (std::abs(f_pos.x - e_pos.x) < hit_range && std::abs(f_pos.y - e_pos.y) < hit_range)
             {
-                // ƒtƒ@ƒCƒ„[ƒ{[ƒ‹‚ğÁ–Å‚³‚¹‚é
+                // ãƒ•ã‚¡ã‚¤ãƒ¤ãƒ¼ãƒœãƒ¼ãƒ«ã‚’æ¶ˆæ»…ã•ã›ã‚‹
                 fb->OnHitCollisionEnter(enemy_actor);
                 score += 100;
 
-                // “G‚ğˆêŒ‚‚Å“|‚·
+                // æ•µã‚’ä¸€æ’ƒã§å€’ã™
                 if (k != nullptr)
                 {
                     k->BlowAway(f_pos.x <= e_pos.x ? 1.0f : -1.0f);
                 }
                 else if (n != nullptr)
                 {
-                    // šC³FOnStomped ‚Å‚Í‚È‚­ OnHitCollisionEnter ‚ğŒÄ‚ñ‚Å eDead ‚É‚·‚é
+                    // â˜…ä¿®æ­£ï¼šOnStomped ã§ã¯ãªã OnHitCollisionEnter ã‚’å‘¼ã‚“ã§ eDead ã«ã™ã‚‹
                     enemy_actor->OnHitCollisionEnter(fb);
                 }
                 break;
@@ -1634,10 +1775,10 @@ void InGameScene::ChangeStage()
         is_underground = true;
         camera_x = 0.0f;
 
-        //’n‰ºƒXƒe[ƒWCSV“Ç‚İ‚İ
+        //åœ°ä¸‹ã‚¹ãƒ†ãƒ¼ã‚¸CSVèª­ã¿è¾¼ã¿
         LoadStageData("assets/data/mario_underground_2d_array.csv");
 
-        //ƒvƒŒƒCƒ„[‚ğ’n‰º‚ÌŠJnˆÊ’u‚Ö
+        //ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã‚’åœ°ä¸‹ã®é–‹å§‹ä½ç½®ã¸
         const float draw_chip_size = 768.0f / 14.0f;
         if (player != nullptr)
         {
@@ -1649,10 +1790,10 @@ void InGameScene::ChangeStage()
         is_underground = false;
         // camera_x=0.0f
 
-         //’nãƒXƒe[ƒW“Ç‚İ‚İ
+         //åœ°ä¸Šã‚¹ãƒ†ãƒ¼ã‚¸èª­ã¿è¾¼ã¿
         LoadStageData("assets/data/mario_stage_2d_array.csv");
 
-        //ƒvƒŒƒCƒ„[‚ğ’nã‚ÌoŒû“yŠÇ‚Ö
+        //ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã‚’åœ°ä¸Šã®å‡ºå£åœŸç®¡ã¸
         const float draw_chip_size = 768.0f / 14.0f;
         if (player != nullptr)
         {
@@ -1664,9 +1805,9 @@ void InGameScene::ChangeStage()
 
 void InGameScene::Animation()
 {
-    const float frame_duration = 0.20f;//1ƒRƒ}“–‚½‚è‚Ì•`‰æŠÔ
+    const float frame_duration = 0.20f;//1ã‚³ãƒå½“ãŸã‚Šã®æç”»æ™‚é–“
 
-    //ƒAƒjƒ[ƒVƒ‡ƒ“‚ÌƒtƒŒ[ƒ€”‚ğŒvZ
+    //ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ã®ãƒ•ãƒ¬ãƒ¼ãƒ æ•°ã‚’è¨ˆç®—
     int total_frames = static_cast<int>(animation_time / frame_duration);
     animation_num = total_frames % 4;
 }
