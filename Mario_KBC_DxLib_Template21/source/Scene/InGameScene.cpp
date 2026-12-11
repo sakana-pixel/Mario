@@ -842,6 +842,7 @@ void InGameScene::LoadStageData(const std::string& csv_path)
     //CSVの行を1行ずつ読み込む
     std::string line;
     int y = 0;
+    int max_x = 0;
 
     while (std::getline(file, line))
     {
@@ -982,9 +983,15 @@ void InGameScene::LoadStageData(const std::string& csv_path)
             }
             x++;
         }
+        //一番長い行の列数を保存
+        if (x > max_x)
+        {
+            max_x = x;
+        }
         y++;
     }
-
+    //ステージの横幅を保存
+    stage_max_gx = max_x;
 }
 
 void InGameScene::LoadBackgroundData()
@@ -1057,30 +1064,40 @@ void InGameScene::PlayUpdate(float delta_second)
     // カメラ追従処理
     if (player != nullptr)
     {
-        const float center_x = screen_width * 0.5f;
-
-        // マリオが画面中央より右に進んだらカメラを進める（左スクロールはしない本編仕様）
-        if (player->GetLocation().x - camera_x > center_x)
+        if (is_underground == true)
         {
-            camera_x = player->GetLocation().x - center_x;
+            camera_x = 0.0f;
         }
-
-        // ステージ右端のスクロール上限（stage_mapの横幅分まで）
-        const float draw_chip_size = 768.0f / 14.0f;
-        const auto& stage_map = StageData::Get()->GetAll();
-        if (!stage_map.empty() && !stage_map[0].empty())
+        else
         {
-            float max_camera_x = (stage_map[0].size() * draw_chip_size) - screen_width;
-            if (max_camera_x < 0.0f) max_camera_x = 0.0f;
-            if (camera_x > max_camera_x) camera_x = max_camera_x;
-        }
+            const float center_x = screen_width * 0.5f;
 
-        // マリオがカメラの左端より後ろに戻れないように制限
-        if (player->GetLocation().x < camera_x + 16.0f)
-        {
-            Vector2 pos = player->GetLocation();
-            pos.x = camera_x + 16.0f;
-            player->SetLocation(pos);
+            // マリオが画面中央より右に進んだらカメラを進める（左スクロールはしない本編仕様）
+            if (player->GetLocation().x - camera_x > center_x)
+            {
+                camera_x = player->GetLocation().x - center_x;
+            }
+
+            // ステージ右端のスクロール上限（stage_mapの横幅分まで）
+            const float draw_chip_size = 768.0f / 14.0f;
+            float max_camera_x = (stage_max_gx * draw_chip_size) - screen_width;
+            if (max_camera_x < 0.0f)
+            {
+                max_camera_x = 0.0f;
+            }
+            if (camera_x > max_camera_x)
+            {
+                camera_x = max_camera_x;
+            }
+           
+
+            // マリオがカメラの左端より後ろに戻れないように制限
+            if (player->GetLocation().x < camera_x + 16.0f)
+            {
+                Vector2 pos = player->GetLocation();
+                pos.x = camera_x + 16.0f;
+                player->SetLocation(pos);
+            }
         }
     }
 

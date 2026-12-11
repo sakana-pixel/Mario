@@ -70,6 +70,8 @@ private:
 
 	float camera_x;//カメラのX座標（スクロール量）
 
+	int stage_max_gx=250;//ステージの有効な横マス数(CSV数)
+
 	float time_limit;   // 制限時間（秒）※追加
 	bool is_time_up;    // タイムアップ判定フラグ ※追加
 
