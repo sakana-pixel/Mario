@@ -101,7 +101,7 @@ Mario::Mario()
 	, Fire_a("Mario/faiyamario.png", 9, 1)
 	, PowerUp_animation("Mario/dekamarimation.png", 3, 1)
 	, PowerUp_fire_animation("Mario/starmario.png", 9, 4)
-	, Tibi_star_animation("Mario/starsmallmario.png", 8, 4) // ★横8コマ×縦4行
+	, Tibi_star_animation("Mario/starsmallmario.png", 8, 4)
 	, Fireball("Mario/fireball.png")
 	, animation(Tibi_a)
 	, star_mode(false)
@@ -250,6 +250,7 @@ void Mario::UpdateGoal(float delta_second)
 void Mario::Initialize()
 {
 	AssetContainer* container = AssetContainer::Get();
+	const float chip = 768.0f / 14.0f; // ステージの1マスサイズ（約54.86px）
 
 	location = Vector2(155.0f, 626.0f);
 	previousLocation = location;
@@ -270,8 +271,8 @@ void Mario::Initialize()
 	maxjumpheldtime = 0.25f;
 
 	radius = 10.0f;
-	collisionWidth = 48.0f;
-	collisionHeight = 64.0f;
+	collisionWidth = chip * 0.8f;
+	collisionHeight = chip; // ちびマリオは1マス分（約54.86px）
 
 	is_invincible = false;
 	invincible_time = 0.0f;
@@ -334,7 +335,7 @@ void Mario::Update(float delta_second)
 			}
 		}
 
-		// ★追加：スター無敵時間の管理
+		// スター無敵時間の管理
 		if (star_mode)
 		{
 			star_timer -= delta_second;
@@ -345,19 +346,27 @@ void Mario::Update(float delta_second)
 			}
 		}
 
-		switch (state)
+		if (is_PowerUp && state == tibi)
 		{
-		case tibi:
-			Tibi();
-			break;
-		case deka:
-			Deka();
-			break;
-		case fire:
-			Fire();
-			break;
-		default:
-			break;
+			collisionWidth = 48.0f;
+			collisionHeight = 134.0f;
+		}
+		else
+		{
+			switch (state)
+			{
+			case tibi:
+				Tibi();
+				break;
+			case deka:
+				Deka();
+				break;
+			case fire:
+				Fire();
+				break;
+			default:
+				break;
+			}
 		}
 
 		Movement(delta_second);
@@ -402,6 +411,7 @@ void Mario::Draw() const
 {
 	float drawY = location.y;
 
+	// ダメージ縮小点滅中（デカ→ちび）の大きいコマ表示時
 	if (is_damage_animation &&
 		damage_before_state == deka)
 	{
@@ -410,9 +420,16 @@ void Mario::Draw() const
 
 		if (frame == 0)
 		{
-			drawY -= 32.0f;
+			drawY -= 38.0f;
 		}
 	}
+
+	// 進化アニメーション中（tibi → deka）の足元位置補正
+	if (is_PowerUp && state == tibi)
+	{
+		drawY -= 38.0f;
+	}
+
 	Actor::DrawAtY(drawY);
 }
 
@@ -442,7 +459,7 @@ void Mario::OnHitCollisionEnter(Actor* actor)
 	}
 	if (tag == eActorTag::eItem_SuperStar)
 	{
-		// ★追加：スターマリオ発動（10秒間無敵）
+		// game_speed = 2.0f 環境で実時間10秒にするため 20.0f をセット
 		star_mode = true;
 		star_timer = 20.0f;
 	}
@@ -503,7 +520,7 @@ void Mario::OnStompEnemy()
 
 void Mario::OnDamage()
 {
-	// ★スター中もダメージ無効
+	// スター中・無敵中・被弾アニメ中はダメージ無効
 	if (star_mode || is_invincible || is_damage_animation)
 	{
 		return;
@@ -515,6 +532,7 @@ void Mario::OnDamage()
 		return;
 	}
 
+	const float chip = 768.0f / 14.0f;
 	damage_before_state = state;
 	float oldHeight = collisionHeight;
 
@@ -527,7 +545,7 @@ void Mario::OnDamage()
 		state = deka;
 	}
 
-	float newHeight = (state == tibi) ? 64.0f : 128.0f;
+	float newHeight = (state == tibi) ? chip : (chip * 2.0f);
 	location.y += (oldHeight - newHeight) / 2.0f;
 
 	is_damage_animation = true;
@@ -992,11 +1010,10 @@ void Mario::MoveAnimation(float delta_second)
 		}
 	}
 
-	// ★スター中の虹色点滅・終了予告点滅
-	// ★スター中の虹色点滅・終了予告点滅
+	// スター中の4色点滅・終了予告点滅（game_speed = 2.0f に合わせ残り5.0f＝実時間2.5秒で減速）
 	if (star_mode)
 	{
-		float blink_speed = (star_timer > 2.5f) ? 20.0f : 8.0f;
+		float blink_speed = (star_timer > 5.0f) ? 10.0f : 4.0f;
 		int color_row = static_cast<int>(star_timer * blink_speed) % 4;
 
 		if (state == tibi)
@@ -1039,6 +1056,12 @@ void Mario::PowerUpAnimation(float delta_second)
 		animation = PowerUp_animation;
 		const int PowerUp_frames[7] = { 0, 1, 0, 1, 2, 1, 2 };
 
+		// 進化開始の最初の1回だけ、足元基準で中心座標と当たり判定をデカサイズへ引き上げる
+		if (PowerUp_animation_num == 0 && PowerUp_animation_time == 0.0f)
+		{
+			location.y -= 35.0f; // (134.0f - 64.0f) / 2.0f
+		}
+
 		PowerUp_animation_time += delta_second;
 
 		if (PowerUp_animation_time >= 0.15f)
@@ -1051,6 +1074,8 @@ void Mario::PowerUpAnimation(float delta_second)
 				PowerUp_animation_num = 0;
 				is_PowerUp = false;
 				state = deka;
+				Deka();
+				UpdateCollision();
 			}
 		}
 		image = animation[PowerUp_frames[PowerUp_animation_num]];
@@ -1077,7 +1102,6 @@ void Mario::PowerUpAnimation(float delta_second)
 		image = animation[PowerUp_fire_frames[PowerUp_animation_num]];
 	}
 }
-
 void Mario::DethAnimation(float delta_second)
 {
 	if (location.y >= 900.0f)
@@ -1129,24 +1153,26 @@ void Mario::UpdateCollision()
 
 void Mario::Tibi()
 {
-	collisionWidth = 48.0f;
-	collisionHeight = 64.0f;
+	const float chip = 768.0f / 14.0f;
+	collisionWidth = chip * 0.8f;
+	collisionHeight = chip;
 	animation = Tibi_a;
 }
 
 void Mario::Deka()
 {
 	collisionWidth = 48.0f;
-	collisionHeight = 128.0f;
+	collisionHeight = 128.0f; // 134.0f から 128.0f に変更（3px分だけ靴底を地面へ下ろす）
 	animation = Deka_a;
 }
 
 void Mario::Fire()
 {
 	collisionWidth = 48.0f;
-	collisionHeight = 128.0f;
+	collisionHeight = 128.0f; // 134.0f から 128.0f に変更
 	animation = Fire_a;
 }
+
 
 void Mario::Jump(float delta_second)
 {
