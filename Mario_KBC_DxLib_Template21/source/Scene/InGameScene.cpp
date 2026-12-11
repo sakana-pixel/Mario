@@ -146,7 +146,7 @@ void InGameScene::Initialize()
     player->Initialize();
     owned_actors.push_back(player);
 
-    stock = 3;
+   
 
     // Œø‰Ê‰¹‚Ì“Ç‚İ‚İi—áFassets/Sounds/coin.wav ‚È‚Çj
     coin_se_handle = LoadSoundMem("assets/Sounds/SE_CoinPickUp.wav");

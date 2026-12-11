@@ -8,6 +8,7 @@ namespace
 	const float CHIP_DRAW_SIZE = 768.0f / 14.0f;
 
 	// 指定座標に床・ブロックがあるか判定
+	// 指定座標に床・ブロックがあるか判定
 	bool IsSolidAt(float x, float y)
 	{
 		const auto& map = StageData::Get()->GetAll();
@@ -24,6 +25,8 @@ namespace
 			id == ePanelID::eBlock ||
 			id == ePanelID::eHatena ||
 			id == ePanelID::eHardBlock ||
+			id == ePanelID::ekaraBlock ||    // ★追加：叩かれた後の空ブロック
+			id == ePanelID::ekara_block ||   // ★追加：叩かれた後の空ブロック
 			id == ePanelID::eUnderWall ||
 			id == ePanelID::eUnderBlock ||
 			id == ePanelID::eDokan_a ||
@@ -84,7 +87,7 @@ void OneUpMushroom::Update(float delta_second)
 	}
 	else if (state == 1)
 	{
-		// 横移動と壁反転（足元のブロックを誤検知しないよう少し上を判定）
+		// 1. 横移動と壁反転（足元のブロックを誤検知しないよう少し上を判定）
 		float next_x = location.x + vx * delta_second;
 		float check_x = (vx > 0.0f) ? (next_x + half) : (next_x - half);
 		if (IsSolidAt(check_x, location.y - 4.0f))
@@ -96,19 +99,35 @@ void OneUpMushroom::Update(float delta_second)
 			location.x = next_x;
 		}
 
-		// 重力と床着地（描画と同じ draw_half でピッタリ上に乗せる）
+		// 2. 重力と床着地（描画と同じ draw_half でピッタリ上に乗せる）
 		vy += 1000.0f * delta_second;
 		float next_y = location.y + vy * delta_second;
-		if (vy > 0.0f && (IsSolidAt(location.x - half * 0.7f, next_y + draw_half) ||
-			IsSolidAt(location.x + half * 0.7f, next_y + draw_half)))
+
+		// 足元（少し内側：0.85倍）の左右どちらかがブロックの上にあれば支える
+		float foot_y = next_y + draw_half;
+		if (vy > 0.0f && (IsSolidAt(location.x - draw_half * 0.85f, foot_y) ||
+			IsSolidAt(location.x + draw_half * 0.85f, foot_y)))
 		{
-			int gy = static_cast<int>((next_y + draw_half) / CHIP_DRAW_SIZE);
+			int gy = static_cast<int>(foot_y / CHIP_DRAW_SIZE);
 			location.y = gy * CHIP_DRAW_SIZE - draw_half;
 			vy = 0.0f;
 		}
 		else
 		{
 			location.y = next_y;
+
+			// ★追加：落下中にブロックの角に横からめり込むのを防止する押し出し処理
+			float side_check_y = location.y + draw_half * 0.6f;
+			if (vx > 0.0f && IsSolidAt(location.x - draw_half, side_check_y))
+			{
+				int gx = static_cast<int>((location.x - draw_half) / CHIP_DRAW_SIZE);
+				location.x = (gx + 1) * CHIP_DRAW_SIZE + draw_half;
+			}
+			else if (vx < 0.0f && IsSolidAt(location.x + draw_half, side_check_y))
+			{
+				int gx = static_cast<int>((location.x + draw_half) / CHIP_DRAW_SIZE);
+				location.x = gx * CHIP_DRAW_SIZE - draw_half;
+			}
 		}
 
 		// 画面下へ落ちたら消去状態にする
