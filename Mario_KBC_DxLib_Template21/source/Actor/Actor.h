@@ -56,6 +56,7 @@ public:
 	virtual void Draw() const;
 	//カメラオフセット付き描画処理
 	virtual void Draw(float camera_x) const;
+	void DrawAtY(float drawY) const;
 	//終了時処理
 	virtual void Finalize();
 
