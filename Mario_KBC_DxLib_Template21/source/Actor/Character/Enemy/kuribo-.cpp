@@ -1,5 +1,6 @@
 #include "kuribo-.h"
 #include "../../../File/StageData.h" // ※環境に合わせてパスを調整してください
+#include"../../../File/AssetContainer.h"
 #include <DxLib.h>
 
 #define D_GRAVITY 1000.0f
@@ -54,6 +55,8 @@ Kuribo::Kuribo()
 	, is_crushed(false)
 	, delete_timer(0.0f)
 	, is_blown_away(false)
+	, se_stepon_handle(-1)
+	, se_kick_handle(-1)
 {
 }
 
@@ -86,6 +89,9 @@ void Kuribo::Initialize()
 			scale = (768.0f / 14.0f) / static_cast<double>(w);
 		}
 	}
+
+	se_stepon_handle = AssetContainer::Get()->GetSound("SE_StepOn.wav");                // 敵を踏みつけた時のSEのハンドル
+	se_kick_handle = AssetContainer::Get()->GetSound("SE_Kick.wav");                  // 甲羅などを蹴った時のSEのハンドル
 }
 
 void Kuribo::Update(float delta_second)
@@ -93,6 +99,7 @@ void Kuribo::Update(float delta_second)
 	// 踏まれて潰れた後
 	if (is_crushed)
 	{
+		
 		delete_timer += delta_second;
 		if (delete_timer >= 0.5f)
 		{
@@ -102,6 +109,7 @@ void Kuribo::Update(float delta_second)
 	}
 	if (is_blown_away)
 	{
+		
 		velocity.y += 1000.0f * delta_second; // 重力で落下
 		location += velocity * delta_second;
 		return; // 壁や床の当たり判定はスキップして画面外へ落とす
@@ -211,6 +219,10 @@ void Kuribo::Crush()
 	{
 		image = (*move_animation)[2]; // 潰れ画像
 	}
+	if (se_stepon_handle != -1)
+	{
+		PlaySoundMem(se_stepon_handle, DX_PLAYTYPE_BACK);
+	}
 }
 
 void Kuribo::BlowAway(float shell_vx)
@@ -224,6 +236,11 @@ void Kuribo::BlowAway(float shell_vx)
 	}
 	velocity.x = (shell_vx >= 0.0f) ? 120.0f : -120.0f;
 	velocity.y = -350.0f;
+
+	if (se_kick_handle != -1)
+	{
+		PlaySoundMem(se_kick_handle, DX_PLAYTYPE_BACK);
+	}
 }
 
 void Kuribo::Draw() const

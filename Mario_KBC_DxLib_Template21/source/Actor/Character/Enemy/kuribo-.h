@@ -13,6 +13,9 @@ private:
 	float delete_timer; // “¥‚Ü‚ê‚Ä‚©‚çÁ‚¦‚é‚Ü‚Å‚ÌŠÔ
 	bool is_blown_away; // b—…‚È‚Ç‚Å‚Á”ò‚Î‚³‚ê‚½‚©
 
+	int se_stepon_handle;// “G‚ğ“¥‚İ‚Â‚¯‚½‚ÌSE‚Ìƒnƒ“ƒhƒ‹
+	int se_kick_handle;                  // b—…‚È‚Ç‚ğR‚Á‚½‚ÌSE‚Ìƒnƒ“ƒhƒ‹
+
 public:
 	Kuribo();
 	Kuribo(const Vector2& spawn_pos);

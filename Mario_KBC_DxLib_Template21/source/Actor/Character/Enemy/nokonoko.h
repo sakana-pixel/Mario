@@ -23,6 +23,9 @@ private:
 	float shell_speed;
 	int move_direction; // -1: 左, 1: 右
 
+	int se_kick_handle;                  // 甲羅などを蹴った時のSEのハンドル
+	int se_stepon_handle;// 敵を踏みつけた時のSEのハンドル
+
 public:
 	Nokonoko();
 	Nokonoko(const Vector2& spawn_pos);

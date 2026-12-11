@@ -1644,6 +1644,7 @@ void InGameScene::CheckCollision()
                     }
                     else
                     {
+                        PlaySoundMem(se_degeneration_handle, DX_PLAYTYPE_BACK);
                         player->OnDamage();
                     }
                 }

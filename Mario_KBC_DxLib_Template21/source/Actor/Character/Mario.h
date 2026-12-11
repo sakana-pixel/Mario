@@ -82,6 +82,10 @@ private:
 
 	int se_block_handle;                 // ブロックを叩いた時のSEのハンドル
 	int se_blockbreak_handle;            // ブロック破壊SEのハンドル
+	int se_degeneration_handle;          // パワーダウン（縮む）SEのハンドル
+	int se_fireball_handle;              // ファイアボール発射SEのハンドル
+	int se_powerup_handle;               // パワーアップ（キノコ・フラワー取得）SEのハンドル
+	int se_superjump_handle;             // スーパー（デカ）マリオのジャンプSEのハンドル
 
 	// 無敵時間
 	bool is_invincible;

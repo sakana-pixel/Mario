@@ -1,5 +1,6 @@
 ﻿#include "nokonoko.h"
 #include "../../../File/StageData.h"
+#include"../../../File/AssetContainer.h"
 #include <DxLib.h>
 
 #define D_GRAVITY 1000.0f
@@ -58,6 +59,8 @@ Nokonoko::Nokonoko()
 	, walk_speed(60.0f)
 	, shell_speed(350.0f)
 	, move_direction(-1)
+	, se_stepon_handle(-1)
+	, se_kick_handle(-1)
 {
 }
 
@@ -94,6 +97,9 @@ void Nokonoko::Initialize()
 			location.y -= ((h - w) * 0.5f) * static_cast<float>(scale);
 		}
 	}
+
+	se_stepon_handle = AssetContainer::Get()->GetSound("SE_StepOn.wav");                // 敵を踏みつけた時のSEのハンドル
+	se_kick_handle = AssetContainer::Get()->GetSound("SE_Kick.wav");                  // 甲羅などを蹴った時のSEのハンドル
 }
 
 void Nokonoko::Update(float delta_second)
@@ -290,6 +296,7 @@ void Nokonoko::BlowAway(float dir)
 {
 	if (state == eNokonokoState::eBlownAway) return;
 
+	PlaySoundMem(se_kick_handle, DX_PLAYTYPE_BACK);
 	state = eNokonokoState::eBlownAway;
 	// 甲羅の画像に切り替え
 	if (shell_animation != nullptr)
@@ -330,6 +337,7 @@ void Nokonoko::OnStomped(float player_x)
 
 	if (state == eNokonokoState::eWalk)
 	{
+		PlaySoundMem(se_stepon_handle, DX_PLAYTYPE_BACK);
 		state = eNokonokoState::eShellStop;
 		revival_timer = 0.0f;
 		animation_num = 0;
@@ -337,6 +345,7 @@ void Nokonoko::OnStomped(float player_x)
 	}
 	else if (state == eNokonokoState::eShellStop)
 	{
+		PlaySoundMem(se_kick_handle, DX_PLAYTYPE_BACK);
 		state = eNokonokoState::eShellSpin;
 		revival_timer = 0.0f;
 		move_direction = (location.x >= player_x) ? 1 : -1;
@@ -344,6 +353,7 @@ void Nokonoko::OnStomped(float player_x)
 	}
 	else if (state == eNokonokoState::eShellSpin)
 	{
+		PlaySoundMem(se_stepon_handle, DX_PLAYTYPE_BACK);
 		state = eNokonokoState::eShellStop;
 		revival_timer = 0.0f;
 		animation_num = 0;

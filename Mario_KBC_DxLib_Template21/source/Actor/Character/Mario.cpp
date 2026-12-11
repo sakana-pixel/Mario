@@ -116,6 +116,10 @@ Mario::Mario()
 	, animation_flag(true)
 	, se_block_handle(-1)
 	, se_blockbreak_handle(-1)
+	, se_degeneration_handle(-1)
+	, se_fireball_handle(-1)
+	, se_powerup_handle(-1)
+	, se_superjump_handle(-1)
 {
 }
 
@@ -288,6 +292,7 @@ void Mario::Initialize()
 
 	se_block_handle = container->GetSound("SE_Block.wav");
 	se_blockbreak_handle = AssetContainer::Get()->GetSound("SE_BlockBreak.wav");
+	se_superjump_handle = AssetContainer::Get()->GetSound("SE_SuperJump.wav");
 }
 
 void Mario::Update(float delta_second)
@@ -389,10 +394,12 @@ void Mario::Update(float delta_second)
 
 			if (damage_before_state == deka)
 			{
+				
 				image = (frame == 0) ? Deka_a[0] : Tibi_a[0];
 			}
 			else if (damage_before_state == fire)
 			{
+				
 				image = (frame == 0) ? Fire_a[0] : Deka_a[0];
 			}
 		}
@@ -538,10 +545,12 @@ void Mario::OnDamage()
 
 	if (state == deka)
 	{
+		
 		state = tibi;
 	}
 	else if (state == fire)
 	{
+		
 		state = deka;
 	}
 
@@ -1178,6 +1187,10 @@ void Mario::Jump(float delta_second)
 {
 	if (is_jumptrigger && is_Ground)
 	{
+		if (se_superjump_handle != -1)
+		{
+			PlaySoundMem(se_superjump_handle, DX_PLAYTYPE_BACK);
+		}
 		velocity.y = -jump;
 		is_Ground = false;
 		jumpheldtime = 0.0f;
@@ -1186,6 +1199,10 @@ void Mario::Jump(float delta_second)
 	}
 	if (is_jumpheld && !is_Ground && velocity.y < 0.0f && jumpheldtime < maxjumpheldtime)
 	{
+		if (se_superjump_handle != -1)
+		{
+			PlaySoundMem(se_superjump_handle, DX_PLAYTYPE_BACK);
+		}
 		velocity.y -= jumpBoost * delta_second;
 		jumpheldtime += delta_second;
 	}
