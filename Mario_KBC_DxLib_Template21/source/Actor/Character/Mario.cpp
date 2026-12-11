@@ -73,13 +73,15 @@ Mario::Mario()
 	: Character()
 	, animation_time()
 	, animation_num()
+	, PowerUp_animation_time()
+	, PowerUp_animation_num()
 	, state(tibi)
 	, DethState(None)
-	, level(0)
 	, Tibi_a("Mario/mario.png", 9, 1) // 9コマ×1行のスプライトシートを読み込み
 	, Deka_a("Mario/dekamario.png",10,1)
 	, Fire_a("Mario/faiyamario.png", 9, 1)
 	, PowerUp_animation("Mario/dekamarimation.png",3,1)
+	, PowerUp_fire_animation("Mario/starmario.png",9,4)
 	, animation(Tibi_a)
 	, is_animation(false)
 	, is_Ground(true)
@@ -328,7 +330,7 @@ void Mario::Update(float delta_second)
 		// 当たり判定矩形の座標を更新
 		UpdateCollision();
 
-		if (location.y >= 800)
+		if (location.y >= 900)
 		{
 			deth();
 		}
@@ -356,10 +358,12 @@ void Mario::OnHitCollisionEnter(Actor* actor)
 	if (tag == eActorTag::eItem_Mushroom)
 	{
 		// キノコを取得した際の処理
-		if (state == tibi)
+		if (state == tibi && !is_PowerUp)
 		{
-			state = deka; // デカマリオに変身
-			level = 1; // スーパーマリオに変身
+
+			//state = deka; // デカマリオに変身
+			PowerUp_animation_num = 0;
+			PowerUp_animation_time = 0.0f;
 			is_PowerUp = true;
 		}
 	}
@@ -368,14 +372,14 @@ void Mario::OnHitCollisionEnter(Actor* actor)
 		// ファイアマリオ
 		if (state == tibi)
 		{
-			state = deka;
-			level = 1; // スーパーマリオに変身
+			PowerUp_animation_num = 0;
+			PowerUp_animation_time = 0.0f;
 			is_PowerUp = true;
 		}
 		else if (state == deka)
 		{
-			state = fire; // ファイアマリオに変身
-			level = 2; // ファイアマリオに変身
+			PowerUp_animation_num = 0;
+			PowerUp_animation_time = 0.0f;
 			is_PowerUp = true;
 		}
 	}
@@ -455,13 +459,11 @@ void Mario::OnDamage()
 	{
 		// スーパーマリオの状態でダメージを受けた場合、小マリオに戻る
 		state = tibi;
-		level = 0;
 	}
 	else if (state == fire)
 	{
 		// ファイアマリオの状態でダメージを受けた場合、スーパーマリオに戻る
 		state = deka;
-		level = 1;
 	}
 }
 
@@ -878,6 +880,11 @@ void Mario::MoveAnimation(float delta_second)
 		return;
 	}
 
+	if (is_PowerUp)
+	{
+		return;
+	}
+
 	if (!is_animation)
 	{
 		animation_num = 0;
@@ -922,20 +929,49 @@ void Mario::PowerUpAnimation(float delta_second)
 	{
 		return;
 	}
-
-	animation = PowerUp_animation;
-	PowerUp_animation_time += delta_second;
-
-	if (PowerUp_animation_time >= 0.15f)
+	if (state == tibi)
 	{
-		PowerUp_animation_time = 0.0f;
-		PowerUp_animation_num++;
+		animation = PowerUp_animation;
+		const int PowerUp_frames[7] = { 0, 1, 0, 1, 2, 1, 2 };
 
-		if (PowerUp_animation_num >= 3)
+		PowerUp_animation_time += delta_second;
+
+		if (PowerUp_animation_time >= 0.15f)
 		{
-			PowerUp_animation_num = 0;
-			is_PowerUp= false;
+			PowerUp_animation_time = 0.0f;
+			PowerUp_animation_num++;
+
+			if (PowerUp_animation_num >= 7)
+			{
+				PowerUp_animation_num = 0;
+				is_PowerUp = false;
+
+				state = deka;
+			}
 		}
+		image = animation[PowerUp_frames[PowerUp_animation_num]];
+	}
+	if (state == deka)
+	{
+		animation = PowerUp_fire_animation;
+		const int PowerUp_frames[7] = { 0, 1, 0, 1, 2, 1, 2 };
+
+		PowerUp_animation_time += delta_second;
+
+		if (PowerUp_animation_time >= 0.15f)
+		{
+			PowerUp_animation_time = 0.0f;
+			PowerUp_animation_num++;
+
+			if (PowerUp_animation_num >= 7)
+			{
+				PowerUp_animation_num = 0;
+				is_PowerUp = false;
+
+				state = fire;
+			}
+		}
+		image = animation[PowerUp_frames[PowerUp_animation_num]];
 	}
 }
 

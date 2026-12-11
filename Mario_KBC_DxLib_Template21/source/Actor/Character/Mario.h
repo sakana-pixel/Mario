@@ -36,13 +36,13 @@ private:
 	DivSprite Fire_a;	//ファイアマリオのアニメーション画像
 	DivSprite animation;		//アニメーション
 	DivSprite PowerUp_animation;	//パワーアップ時のアニメーション
+	DivSprite PowerUp_fire_animation;	//パワーアップ時(deka→fire)のアニメーション
 	float animation_time;		//アニメーション時間
 	float PowerUp_animation_time;	//パワーアップ時のアニメーション時間
 	int animation_num;			//アニメーション番号
 	int PowerUp_animation_num;	//パワーアップ時のアニメーション番号
 	eState state;				//状態
 	eDethState DethState;		//死亡状態
-	int level;					//マリオのレベル（0:ちび、1:デカ、2:ファイア）
 	float walkAcceleration;		//歩き加速度
 	float dashAcceleration;		//ダッシュ加速度
 	float walkMaxSpeed;			//歩き最大速度
