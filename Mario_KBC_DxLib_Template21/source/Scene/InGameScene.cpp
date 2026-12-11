@@ -19,6 +19,10 @@
 #include <cstring> // strlen 用
 #include <cstdio>  // sprintf_s 用
 
+int InGameScene::stock = 3;
+int InGameScene::score = 0;
+int InGameScene::coin_count = 0;
+
 InGameScene::InGameScene()
     :SceneBase()
     , player(nullptr)
@@ -55,9 +59,6 @@ InGameScene::InGameScene()
     , coinAnimFrame(0)
     , coinCurrentFrame(0)
     , num(nullptr)
-    , score(0)
-    , coin_count(0)
-    , stock(3)
     , time_limit(401.0f)// 制限時間の初期値（400秒などステージに合わせて設定）
     , is_time_up(false)
     , coin_se_handle(-1)
@@ -199,9 +200,11 @@ eSceneType InGameScene::Update(float delta_second)
         is_time_up = true;
         return eSceneType::eResult;
     }
-    if (stock == 0)
+   // マリオの死亡アニメーションが終わったらストックを減らして画面遷移
+    if (player != nullptr && player->IsDead())
     {
-        return eSceneType::eResult;
+        stock--;
+        return eSceneType::eResult; // ← ストック画面のシーン名（eStock 等があればそれに合わせる）
     }
 
     Vector2 coinPos;

@@ -25,9 +25,6 @@ private:
 	};
 
 private:
-    int score;//スコア
-	int coin_count;
-	int stock;
 	std::vector<Actor*>owned_actors;//所有するアクタ
 	class Mario* player;//プレイヤー情報
 	class Enemy* enemy;//敵情報
@@ -125,6 +122,9 @@ private:
 public:
 	InGameScene();
 	virtual ~InGameScene();
+	static int stock;
+	static int score;
+	static int coin_count;
 
 public:
 	virtual void Initialize() override;//初期化

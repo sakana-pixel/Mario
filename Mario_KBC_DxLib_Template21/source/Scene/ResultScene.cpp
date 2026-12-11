@@ -1,3 +1,4 @@
+#include "InGameScene.h"
 #include "ResultScene.h"
 #include "../File/Sprite.h"
 #include "../Input/InputManager.h"
@@ -33,9 +34,9 @@ ResultScene::~ResultScene()
 
 void ResultScene::Initialize()
 {
-    coin_count = 5;
-    stock = 3;
-    score = 23456;
+    coin_count = InGameScene::coin_count;
+    stock = InGameScene::stock;
+    score = InGameScene::score;
     time = 10.0f;
 
     // 背景・マリオ・キノコ
@@ -92,20 +93,21 @@ void ResultScene::DrawStringCustom(int x, int y, const char* str, double scale, 
 
 eSceneType ResultScene::Update(float delta_second)
 {
-
-
-    // 決定操作（キーボードのSPACE、またはコントローラーのSTARTボタン）を検知
+    // タイトル画面へ戻る操作（Rキー / STARTボタン）
     if (InputManager::GetKeyState(KEY_INPUT_R) == eInputState::ePressed ||
         InputManager::GetButtonState(XINPUT_BUTTON_START) == eInputState::ePressed)
     {
-        // タイトル画面へ遷移
+        // 次のプレイに備えて残機・スコア・コインを初期値にリセット
+        InGameScene::stock = 3;
+        InGameScene::score = 0;
+        InGameScene::coin_count = 0;
+
         return eSceneType::eTitle;
     }
-
-    else if (InputManager::GetKeyState(KEY_INPUT_P) == eInputState::ePressed ||
-        InputManager::GetButtonState(XINPUT_BUTTON_A) == eInputState::ePressed)
+    // 残機がまだ残っている場合のみ、ステージ再開（Pキー / Aボタン）を許可
+    else if (stock > 0 && (InputManager::GetKeyState(KEY_INPUT_P) == eInputState::ePressed ||
+        InputManager::GetButtonState(XINPUT_BUTTON_A) == eInputState::ePressed))
     {
-        // タイトル画面へ遷移
         return eSceneType::eInGame;
     }
 

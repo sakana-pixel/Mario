@@ -115,6 +115,9 @@ public:
 	// ゴール演出がすべて完了したか（シーン遷移判定用）
 	bool IsGoalClear() const { return goal_phase == Goal_Clear; }
 
+	// 死亡アニメーションが完了したか（シーン遷移判定用）
+	bool IsDead() const { return DethState == Dead; }
+
 	// ポールに掴まった瞬間を1回だけ受け取る（インゲームシーンでのSE再生用）
 	bool ConsumePoleTouch()
 	{

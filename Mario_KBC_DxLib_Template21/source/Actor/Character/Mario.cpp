@@ -1096,42 +1096,42 @@ void Mario::PowerUpAnimation(float delta_second)
 
 void Mario::DethAnimation(float delta_second)
 {
-	if (location.y <= 790.0f)
+	// ŒŠ‚É—Ž‚¿‚Ä‚·‚Å‚É‰æ–Ê‰ºi900ˆÈãj‚É‚¢‚éê‡‚Í‘¦Š®—¹‚É‚·‚é
+	if (location.y >= 900.0f)
 	{
-		image = animation[6];
-		animation_time += delta_second;
-		switch (DethState)
+		DethState = Dead;
+		return;
+	}
+
+	image = animation[6];
+	animation_time += delta_second;
+	switch (DethState)
+	{
+	case 0:
+		if (animation_time >= 1.5f)
 		{
-		case 0:
-			if (animation_time >= 1.5f)
-			{
-				DethState = Up;
-			}
-			break;
-		case 1:
-			location.y -= 5.0f;
-			if (location.y <= 486.0f)
-			{
-				animation_time = 0.0f;
-				DethState = Fall;
-			}
-			break;
-		case 2:
-			if (animation_time >= 2.5f)
-			{
-				break;
-			}
-			velocity.y += gravity * delta_second;
-			velocity.x = 0.0f;
-			Movement(delta_second);
-			if (location.y >= 900.0f)
-			{
-				DethState = Dead;
-			}
-			break;
-		default:
-			break;
+			DethState = Up;
 		}
+		break;
+	case 1:
+		location.y -= 5.0f;
+		if (location.y <= 486.0f)
+		{
+			animation_time = 0.0f;
+			DethState = Fall;
+		}
+		break;
+	case 2:
+		velocity.y += gravity * delta_second;
+		velocity.x = 0.0f;
+		Movement(delta_second);
+		if (location.y >= 900.0f)
+		{
+			DethState = Dead;
+		}
+		break;
+	default:
+		break;
 	}
 }
 
