@@ -7,6 +7,7 @@ enum class eNokonokoState : unsigned char
 	eWalk,      // 通常歩行
 	eShellStop, // 甲羅（静止・復活カウント中）
 	eShellSpin, // 甲羅（高速滑走）
+	eBlownAway, // ★追加：ファイヤーや滑走甲羅で吹っ飛び中
 };
 
 class Nokonoko : public Character
@@ -29,10 +30,13 @@ public:
 
 	virtual void Initialize() override;
 	virtual void Update(float delta_second) override;
+	virtual void Draw(float camera_x) const override;
 	virtual void Finalize() override;
 	virtual eActorTag GetActorTag() const override;
 	virtual void OnHitCollisionEnter(Actor* actor) override;
 
 	void OnStomped(float player_x);
+	void BlowAway(float dir); // ★追加：吹っ飛び開始
+	bool IsBlownAway() const { return state == eNokonokoState::eBlownAway; } // ★追加
 	eNokonokoState GetState() const { return state; }
 };

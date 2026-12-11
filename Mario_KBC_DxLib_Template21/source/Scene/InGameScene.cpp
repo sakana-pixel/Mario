@@ -1211,8 +1211,8 @@ void InGameScene::PlayUpdate(float delta_second)
 
             if (tag == eActorTag::eEnemy)
             {
-                // 穴の下へ落ちたら削除
-                if (actor->GetLocation().y > 768.0f + 100.0f)
+                // 穴の下へ落ちたら、またはファイヤーボール等で死亡（eDead）したら削除
+                if (actor->GetLocation().y > 768.0f + 100.0f || actor->GetActorState() == eActorState::eDead)
                 {
                     should_delete = true;
                 }
@@ -1346,88 +1346,69 @@ void InGameScene::PlayUpdate(float delta_second)
 void InGameScene::CheckCollision()
 {
     const float draw_chip_size = 768.0f / 14.0f;
-
     // ==========================================
     // 1. マリオと敵の当たり判定（踏みつけ・ダメージ）
     // ==========================================
-    // プレイヤーが存在する場合のみ、敵との当たり判定を行う
     if (player != nullptr)
     {
-        // プレイヤーの現在の当たり判定（上下左右の端の座標）を取得
         float p_left, p_top, p_right, p_bottom;
         player->GetCollisionRect(p_left, p_top, p_right, p_bottom);
 
-        // 1フレーム前のマリオの足元Y座標（上から降ってきて踏んだかの判定に使用）
         float prev_bottom = player->GetPreviousLocation().y + (p_bottom - p_top) * 0.5f;
-        // プレイヤーの縦方向の移動速度（プラスなら落下中、マイナスなら上昇中）
         float vy = player->GetVelocity().y;
 
-        // ステージ上の全アクターを順番にチェック
         for (Actor* actor : owned_actors)
         {
-            // アクターが存在しない、または「敵」タグ以外はスキップ
-            if (!actor || actor->GetActorTag() != eActorTag::eEnemy) continue;
+            if (!actor || actor->GetActorState() == eActorState::eDead || actor->GetActorTag() != eActorTag::eEnemy) continue;
 
-            // 敵の種類を判別するためにダウンキャスト
             Kuribo* kuribo = dynamic_cast<Kuribo*>(actor);
             Nokonoko* nokonoko = dynamic_cast<Nokonoko*>(actor);
 
-            // すでに潰れている、または吹っ飛び中のクリボーは当たり判定をスキップ
             if (kuribo != nullptr && (kuribo->IsCrushed() || kuribo->IsBlownAway())) continue;
 
-            // 敵の当たり判定の半分の幅・高さを計算（見た目より少し内側にし、理不尽な接触を防ぐ）
             float half_w = draw_chip_size * 0.42f;
-            // 歩行中のノコノコは縦に長いため高さを大きめに設定し、甲羅状態やクリボーは標準の高さにする
             float half_h = (nokonoko != nullptr && nokonoko->GetState() == eNokonokoState::eWalk)
                 ? draw_chip_size * 0.6f
                 : draw_chip_size * 0.45f;
 
-            // 敵の中心座標から、当たり判定の四隅（上下左右）の座標を算出
             Vector2 e_pos = actor->GetLocation();
             float e_left = e_pos.x - half_w;
             float e_right = e_pos.x + half_w;
             float e_top = e_pos.y - half_h;
             float e_bottom = e_pos.y + half_h;
 
-            // プレイヤーと敵の矩形同士が重なっているかチェック（AABB判定）
             if (p_right > e_left && p_left < e_right && p_bottom > e_top && p_top < e_bottom)
             {
-                // 「落下中（vy > 0）」かつ「1フレーム前の足元が敵の中心より上」なら踏みつけとみなす
                 bool is_stomp = (vy > 0.0f) && (prev_bottom <= e_pos.y);
 
                 if (is_stomp)
                 {
                     score += 100;
-                    // --- 踏みつけ成功時の処理 ---
                     if (kuribo != nullptr)
                     {
-                        kuribo->Crush(); // クリボーを潰す
+                        kuribo->Crush();
                     }
                     else if (nokonoko != nullptr)
                     {
-                        nokonoko->OnStomped(player->GetLocation().x); // ノコノコを踏んだ時の状態変化（甲羅化など）
-
+                        nokonoko->OnStomped(player->GetLocation().x);
                     }
-                    player->OnStompEnemy(); // プレイヤーを少し跳ねさせる
+                    player->OnStompEnemy();
                 }
                 else
                 {
-                    // --- 横または下から当たった時の処理 ---
-                    // 静止中のノコノコ甲羅であれば、ダメージではなく蹴り飛ばす
                     if (nokonoko != nullptr && nokonoko->GetState() == eNokonokoState::eShellStop)
                     {
                         nokonoko->OnStomped(player->GetLocation().x);
                     }
                     else
                     {
-                        // それ以外の敵や動いている甲羅に当たったらダメージを受ける
                         player->OnDamage();
-                        //stock -= 1;
                     }
                 }
             }
         }
     }
+
     // ==========================================
     // 2. マリオとアイテムの当たり判定
     // ==========================================
@@ -1442,7 +1423,6 @@ void InGameScene::CheckCollision()
 
             eActorTag tag = actor->GetActorTag();
 
-            // アイテム以外はスキップ
             if (tag != eActorTag::eItem_Mushroom &&
                 tag != eActorTag::eItem_FireFlower &&
                 tag != eActorTag::eItem_SuperStar &&
@@ -1451,7 +1431,6 @@ void InGameScene::CheckCollision()
                 continue;
             }
 
-            // アイテムの位置と半径を取得
             Vector2 item_pos = actor->GetLocation();
             float item_radius = actor->GetRadius();
 
@@ -1460,12 +1439,9 @@ void InGameScene::CheckCollision()
             float i_top = item_pos.y - item_radius;
             float i_bottom = item_pos.y + item_radius;
 
-            // マリオとアイテムの矩形が重なっているか判定
             if (p_right > i_left && p_left < i_right && p_bottom > i_top && p_top < i_bottom)
             {
-                // マリオにアイテム取得を通知
                 player->OnHitCollisionEnter(actor);
-
                 actor->OnHitCollisionEnter(player);
             }
         }
@@ -1479,7 +1455,7 @@ void InGameScene::CheckCollision()
     for (size_t i = 0; i < owned_actors.size(); ++i)
     {
         Actor* a = owned_actors[i];
-        if (!a || a->GetActorTag() != eActorTag::eEnemy) continue;
+        if (!a || a->GetActorState() == eActorState::eDead || a->GetActorTag() != eActorTag::eEnemy) continue;
 
         Kuribo* ka = dynamic_cast<Kuribo*>(a);
         if (ka != nullptr && (ka->IsCrushed() || ka->IsBlownAway())) continue;
@@ -1487,7 +1463,7 @@ void InGameScene::CheckCollision()
         for (size_t j = i + 1; j < owned_actors.size(); ++j)
         {
             Actor* b = owned_actors[j];
-            if (!b || b->GetActorTag() != eActorTag::eEnemy) continue;
+            if (!b || b->GetActorState() == eActorState::eDead || b->GetActorTag() != eActorTag::eEnemy) continue;
 
             Kuribo* kb = dynamic_cast<Kuribo*>(b);
             if (kb != nullptr && (kb->IsCrushed() || kb->IsBlownAway())) continue;
@@ -1505,7 +1481,6 @@ void InGameScene::CheckCollision()
                 bool a_spin = (na != nullptr && na->GetState() == eNokonokoState::eShellSpin);
                 bool b_spin = (nb != nullptr && nb->GetState() == eNokonokoState::eShellSpin);
 
-                // 高速滑走中の甲羅が他の敵に当たったら吹っ飛ばす
                 if (a_spin && !b_spin)
                 {
                     if (kb != nullptr) kb->BlowAway(dx >= 0.0f ? 1.0f : -1.0f);
@@ -1517,7 +1492,6 @@ void InGameScene::CheckCollision()
                     continue;
                 }
 
-                // それ以外はこれまで通りお互いに押し戻して反転
                 float overlap = (hit_dist - std::abs(dx)) * 0.5f;
                 if (dx >= 0.0f)
                 {
@@ -1550,7 +1524,7 @@ void InGameScene::CheckCollision()
 
         for (Actor* enemy_actor : owned_actors)
         {
-            if (!enemy_actor || enemy_actor->GetActorTag() != eActorTag::eEnemy) continue;
+            if (!enemy_actor || enemy_actor->GetActorState() == eActorState::eDead || enemy_actor->GetActorTag() != eActorTag::eEnemy) continue;
 
             Kuribo* k = dynamic_cast<Kuribo*>(enemy_actor);
             Nokonoko* n = dynamic_cast<Nokonoko*>(enemy_actor);
@@ -1566,22 +1540,21 @@ void InGameScene::CheckCollision()
                 fb->OnHitCollisionEnter(enemy_actor);
                 score += 100;
 
-                // 敵を吹っ飛ばして倒す
+                // 敵を一撃で倒す
                 if (k != nullptr)
                 {
                     k->BlowAway(f_pos.x <= e_pos.x ? 1.0f : -1.0f);
                 }
                 else if (n != nullptr)
                 {
-                    // ノコノコも倒す（BlowAwayがあればそれを呼ぶ、なければ死亡状態にする）
-                    n->OnStomped(f_pos.x);
+                    // ★修正：OnStomped ではなく OnHitCollisionEnter を呼んで eDead にする
+                    enemy_actor->OnHitCollisionEnter(fb);
                 }
                 break;
             }
         }
     }
 }
-
 void InGameScene::ChangeStage()
 {
     if (is_underground == false)
