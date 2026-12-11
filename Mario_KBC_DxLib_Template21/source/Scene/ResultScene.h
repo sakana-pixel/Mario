@@ -32,6 +32,7 @@ private:
     float blink_time;  ///< 点滅エフェクトの経過時間カウント
     bool is_blink;     ///< 現在文字を表示する（点滅のON/OFF）フラグ
     void DrawStringCustom(int x, int y, const char* str, double scale = 2.0, int charWidth = 32) const;
+    float transition_timer = 0.0f; // 画面遷移用タイマー
 
 
 public:

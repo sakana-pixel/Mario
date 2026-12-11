@@ -180,9 +180,9 @@ eSceneType InGameScene::Update(float delta_second)
     PlayUpdate(delta_second);
 
     // ゴール演出完了後（お城の旗が上がりきり、ファンファーレが鳴り終わったあと）にリザルトへ遷移
-    if (state == eGameState::eTitle)
+    if (state == eGameState::eResult)
     {
-        return eSceneType::eTitle;
+        return eSceneType::eResult;
     }
 
     // コインのパラパラアニメーション更新
@@ -193,15 +193,14 @@ eSceneType InGameScene::Update(float delta_second)
         coinCurrentFrame = (coinCurrentFrame + 1) % 4;
     }
 
-    // 決定操作（キーボードのSPACE、またはコントローラーのSTARTボタン）を検知
+    // 決定操作（キーボードのP、またはコントローラーのSTARTボタン）を検知
     if (InputManager::GetKeyState(KEY_INPUT_P) == eInputState::ePressed ||
         InputManager::GetButtonState(XINPUT_BUTTON_START) == eInputState::ePressed)
     {
-        // タイトル画面へ遷移
         return eSceneType::eResult;
     }
 
-    // ゴール演出中は制限時間を減らさない
+    // ゴール演出中は制限時間を減らさない（重複していた2回目の減算を削除）
     if (player == nullptr || !player->IsGoal())
     {
         time_limit -= delta_second * 0.75f;
@@ -214,19 +213,11 @@ eSceneType InGameScene::Update(float delta_second)
         }
     }
 
-    time_limit -= delta_second * 0.75;
-
-    if (time_limit <= 0.0f)
-    {
-        time_limit = 0.0f;
-        is_time_up = true;
-        return eSceneType::eResult;
-    }
-   // マリオの死亡アニメーションが終わったらストックを減らして画面遷移
+    // マリオの死亡アニメーションが終わったらストックを減らして画面遷移
     if (player != nullptr && player->IsDead())
     {
         stock--;
-        return eSceneType::eResult; // ← ストック画面のシーン名（eStock 等があればそれに合わせる）
+        return eSceneType::eResult;
     }
 
     Vector2 coinPos;
@@ -234,8 +225,6 @@ eSceneType InGameScene::Update(float delta_second)
     {
         const float draw_chip_size = 768.0f / 14.0f;
 
-        // ★coinPos が多少ズレていても、その位置が含まれるマス番号 (gx, gy) を特定し、
-        //   そのマスの「ど真ん中の座標」を直接計算する！
         int gx = static_cast<int>((coinPos.x + draw_chip_size * 0.25f) / draw_chip_size);
         int gy = static_cast<int>((coinPos.y + draw_chip_size * 0.25f) / draw_chip_size);
 
@@ -337,7 +326,6 @@ eSceneType InGameScene::Update(float delta_second)
             }
         }
     }
-
 
     // イベントがなければ現在のシーン（インゲーム）を維持
     return GetNowSceneType();
