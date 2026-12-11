@@ -37,6 +37,7 @@ private:
 	DivSprite animation;		//アニメーション
 	DivSprite PowerUp_animation;	//パワーアップ時のアニメーション
 	DivSprite PowerUp_fire_animation;	//パワーアップ時(deka→fire)のアニメーション
+	Sprite Fireball;	
 	float animation_time;		//アニメーション時間
 	float PowerUp_animation_time;	//パワーアップ時のアニメーション時間
 	int animation_num;			//アニメーション番号
@@ -79,7 +80,7 @@ private:
 
 	// 無敵時間
 	bool is_invincible;
-	float invincible_time;	
+	float invincible_time;
 	float invincible_duration;
 
 	// 被弾アニメーション
@@ -89,6 +90,11 @@ private:
 
 	bool is_hit_hatena = false;							//ハテナブロックを叩いたか
 	Vector2 hatena_spawn_pos = Vector2(0.0f, 0.0f);		//アイテム・コインの出現座標
+
+	// ファイヤーボール発射用
+	bool is_fire_trigger = false;
+	Vector2 fire_spawn_pos = Vector2(0.0f, 0.0f);
+	bool fire_is_left = false;
 
 	eGoalPhase goal_phase = Goal_None;	// ゴール演出の進行状態
 	float goal_pole_x = 0.0f;			// 掴まったポールのX座標
@@ -124,6 +130,19 @@ public:
 		if (is_pole_touched_trigger)
 		{
 			is_pole_touched_trigger = false;
+			return true;
+		}
+		return false;
+	}
+
+	// ファイヤーボールを発射したか確認し、座標と向きを受け取る
+	bool ConsumeFireBall(Vector2& outPos, bool& outIsLeft)
+	{
+		if (is_fire_trigger)
+		{
+			is_fire_trigger = false;
+			outPos = fire_spawn_pos;
+			outIsLeft = fire_is_left;
 			return true;
 		}
 		return false;
@@ -172,7 +191,7 @@ private:
 	void HitBlock(int gx, int gy);
 	void MoveAnimation(float delta_second);
 	void PowerUpAnimation(float delta_second);
-	void DethAnimation(float delta_second);	
+	void DethAnimation(float delta_second);
 	void UpdateCollision();
 	void Tibi();
 	void Deka();
@@ -182,4 +201,3 @@ private:
 	bool isStar();
 
 };
-

@@ -26,6 +26,7 @@ enum class eActorTag : unsigned char
 	eItem_SuperStar,    // スター
 	eItem_OneUpMushroom,// 1UPキノコ
 	eCoin,              // コイン
+	eFireBall,          //ファイヤーボール
 };
 
 /// <summary>

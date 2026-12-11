@@ -12,6 +12,7 @@
 #include"../Actor/Item/Mushroom.h"
 #include"../Actor/Item/SuperStar.h"
 #include"../Actor/Item/Coin.h"
+#include"../Actor/Item/FireBall.h"
 
 #include <DxLib.h>
 #include <fstream>
@@ -262,6 +263,29 @@ eSceneType InGameScene::Update(float delta_second)
             coin_count++;
             score += 200;
             PlaySoundMem(coin_se_handle, DX_PLAYTYPE_BACK);
+        }
+    }
+
+    Vector2 firePos;
+    bool fireLeft = false;
+    if (player != nullptr && player->ConsumeFireBall(firePos, fireLeft))
+    {
+        // 画面上のファイヤーボール数を数える（本家仕様：同時に2発まで）
+        int fireball_count = 0;
+        for (Actor* a : owned_actors)
+        {
+            if (a && a->GetActorTag() == eActorTag::eFireBall && a->GetActorState() != eActorState::eDead)
+            {
+                fireball_count++;
+            }
+        }
+
+        if (fireball_count < 2)
+        {
+            FireBall* fb = new FireBall();
+            fb->Initialize();
+            fb->Spawn(firePos.x, firePos.y, fireLeft);
+            owned_actors.push_back(fb);
         }
     }
 
@@ -1175,7 +1199,8 @@ void InGameScene::PlayUpdate(float delta_second)
             else if (tag == eActorTag::eItem_Mushroom ||
                 tag == eActorTag::eItem_FireFlower ||
                 tag == eActorTag::eItem_SuperStar ||
-                tag == eActorTag::eItem_OneUpMushroom)
+                tag == eActorTag::eItem_OneUpMushroom ||
+                tag == eActorTag::eFireBall) // ★この1行を追加
             {
                 if (actor->GetActorState() == eActorState::eDead)
                 {
@@ -1390,6 +1415,49 @@ void InGameScene::CheckCollision()
 
                 a->OnHitCollisionEnter(b);
                 b->OnHitCollisionEnter(a);
+            }
+        }
+    }
+
+    // ==========================================
+    // 4. ファイヤーボールと敵の当たり判定
+    // ==========================================
+    for (Actor* fb : owned_actors)
+    {
+        if (!fb || fb->GetActorTag() != eActorTag::eFireBall || fb->GetActorState() == eActorState::eDead) continue;
+
+        Vector2 f_pos = fb->GetLocation();
+        float f_rad = fb->GetRadius();
+
+        for (Actor* enemy_actor : owned_actors)
+        {
+            if (!enemy_actor || enemy_actor->GetActorTag() != eActorTag::eEnemy) continue;
+
+            Kuribo* k = dynamic_cast<Kuribo*>(enemy_actor);
+            Nokonoko* n = dynamic_cast<Nokonoko*>(enemy_actor);
+
+            if (k != nullptr && (k->IsCrushed() || k->IsBlownAway())) continue;
+
+            Vector2 e_pos = enemy_actor->GetLocation();
+            float hit_range = draw_chip_size * 0.5f + f_rad;
+
+            if (std::abs(f_pos.x - e_pos.x) < hit_range && std::abs(f_pos.y - e_pos.y) < hit_range)
+            {
+                // ファイヤーボールを消滅させる
+                fb->OnHitCollisionEnter(enemy_actor);
+                score += 100;
+
+                // 敵を吹っ飛ばして倒す
+                if (k != nullptr)
+                {
+                    k->BlowAway(f_pos.x <= e_pos.x ? 1.0f : -1.0f);
+                }
+                else if (n != nullptr)
+                {
+                    // ノコノコも倒す（BlowAwayがあればそれを呼ぶ、なければ死亡状態にする）
+                    n->OnStomped(f_pos.x);
+                }
+                break;
             }
         }
     }

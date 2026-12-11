@@ -1,12 +1,15 @@
 #define NOMINMAX
 #include <algorithm>
 #include <cmath>
-#include "Mario.h"
+#include <unordered_map>
+#include <string>
+#include <vector>
+#include <DxLib.h>
 
+#include "Mario.h"
 #include "../../File/AssetContainer.h"
 #include "../../File/stageData.h"
 #include "../../Input/InputManager.h"
-#include <DxLib.h>
 
 //マリオが通れるパネルかどうかを判定する関数(trueなら通れない、falseなら通れる)
 static bool IsSolidPanel(ePanelID id)
@@ -109,6 +112,7 @@ Mario::Mario()
 	, Fire_a("Mario/faiyamario.png", 9, 1)
 	, PowerUp_animation("Mario/dekamarimation.png",3,1)
 	, PowerUp_fire_animation("Mario/starmario.png",9,4)
+	, Fireball("Mario/fireball.png")
 	, animation(Tibi_a)
 	, is_animation(false)
 	, is_Ground(true)
@@ -678,6 +682,17 @@ void Mario::InputCheck(float delta_second)
 	is_jumpheld =
 		InputManager::GetButtonState(XINPUT_BUTTON_A) == eInputState::eHeld ||
 		InputManager::GetKeyState(KEY_INPUT_SPACE) == eInputState::eHeld;
+
+	// ファイヤー状態なら、ダッシュボタン（Dキー / Bボタン）を押した瞬間に発射
+	if (state == fire && !is_PowerUp &&
+		(InputManager::GetKeyState(KEY_INPUT_D) == eInputState::ePressed ||
+			InputManager::GetButtonState(XINPUT_BUTTON_B) == eInputState::ePressed))
+	{
+		is_fire_trigger = true;
+		fire_is_left = (direction == TRUE);
+		float offsetX = fire_is_left ? -30.0f : 30.0f;
+		fire_spawn_pos = Vector2(location.x + offsetX, location.y - 10.0f);
+	}
 }
 
 
