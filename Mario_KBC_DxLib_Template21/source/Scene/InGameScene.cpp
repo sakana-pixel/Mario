@@ -97,6 +97,8 @@ void InGameScene::Initialize()
     pole_top = AssetContainer::Get()->GetImages("pole.png");
     flag = AssetContainer::Get()->GetImages("flag.png");
     fort = AssetContainer::Get()->GetImages("siro1.png");
+    fort_flag_handle = AssetContainer::Get()->GetImages("flag_siro.png");
+    is_fort_flag_active = false;
 
     hatena = new DivSprite("Block/hatena.png", 4, 1);
     //coin = new DivSprite("UI/uicoin_1.png", 4, 1);
@@ -146,7 +148,7 @@ void InGameScene::Initialize()
     player->Initialize();
     owned_actors.push_back(player);
 
-    stock = 3;
+   
 
     // 効果音の読み込み（例：assets/Sounds/coin.wav など）
     coin_se_handle = LoadSoundMem("assets/Sounds/SE_CoinPickUp.wav");
@@ -179,6 +181,12 @@ eSceneType InGameScene::Update(float delta_second)
 {
     PlayUpdate(delta_second);
 
+    // ゴール演出完了後（お城の旗が上がりきり、ファンファーレが鳴り終わったあと）にリザルトへ遷移
+    if (state == eGameState::eResult)
+    {
+        return eSceneType::eResult;
+    }
+
     // コインのパラパラアニメーション更新
     coinAnimFrame++;
     if (coinAnimFrame >= 12) // 回転スピード調整
@@ -187,27 +195,31 @@ eSceneType InGameScene::Update(float delta_second)
         coinCurrentFrame = (coinCurrentFrame + 1) % 4;
     }
 
-    // 決定操作（キーボードのSPACE、またはコントローラーのSTARTボタン）を検知
+    // 決定操作（キーボードのP、またはコントローラーのSTARTボタン）を検知
     if (InputManager::GetKeyState(KEY_INPUT_P) == eInputState::ePressed ||
         InputManager::GetButtonState(XINPUT_BUTTON_START) == eInputState::ePressed)
     {
-        // タイトル画面へ遷移
         return eSceneType::eResult;
     }
 
-    time_limit -= delta_second * 0.75;
-
-    if (time_limit <= 0.0f)
+    // ゴール演出中は制限時間を減らさない（重複していた2回目の減算を削除）
+    if (player == nullptr || !player->IsGoal())
     {
-        time_limit = 0.0f;
-        is_time_up = true;
-        return eSceneType::eResult;
+        time_limit -= delta_second * 0.75f;
+
+        if (time_limit <= 0.0f)
+        {
+            time_limit = 0.0f;
+            is_time_up = true;
+            return eSceneType::eResult;
+        }
     }
-   // マリオの死亡アニメーションが終わったらストックを減らして画面遷移
+
+    // マリオの死亡アニメーションが終わったらストックを減らして画面遷移
     if (player != nullptr && player->IsDead())
     {
         stock--;
-        return eSceneType::eResult; // ← ストック画面のシーン名（eStock 等があればそれに合わせる）
+        return eSceneType::eResult;
     }
 
     Vector2 coinPos;
@@ -216,8 +228,6 @@ eSceneType InGameScene::Update(float delta_second)
 
         const float draw_chip_size = 768.0f / 14.0f;
 
-        // ★coinPos が多少ズレていても、その位置が含まれるマス番号 (gx, gy) を特定し、
-        //   そのマスの「ど真ん中の座標」を直接計算する！
         int gx = static_cast<int>((coinPos.x + draw_chip_size * 0.25f) / draw_chip_size);
         int gy = static_cast<int>((coinPos.y + draw_chip_size * 0.25f) / draw_chip_size);
 
@@ -303,43 +313,33 @@ eSceneType InGameScene::Update(float delta_second)
         }
     }
 
-    // ポールに掴まった瞬間の処理
-    if (player->ConsumePoleTouch())
+    // 地下などのマップ上のコイン（ePanelID::eCoin）を取ったときの処理
+    if (player != nullptr)
     {
-        score += 400;
-        // 通常BGMやスターBGMを止める
-        if (bgm_handle != -1) { StopSoundMem(bgm_handle); }
-        if (se_star_handle != -1) { StopSoundMem(se_star_handle); }
-
-        // ポール掴まり音を再生
-        if (se_poletouch_handle != -1)
+        int got_coins = player->ConsumeCollectedCoins();
+        if (got_coins > 0)
         {
-            PlaySoundMem(se_poletouch_handle, DX_PLAYTYPE_BACK);
-        }
-    }
+            coin_count += got_coins;        // コインのカウントを増やす
+            score += 200 * got_coins;       // スコアを加算（1枚あたり200点）
 
-    // ゴール演出がすべて完了したらクリア処理へ
-    if (player->IsGoalClear())
-    {
-        // 1回だけファンファーレを鳴らす（InGameScene.h に bool is_goal_se_played = false; を追加）
-        if (!is_goal_se_played)
-        {
-            if (se_goal_handle != -1)
+            // 100枚たまったら1UPする処理
+            if (coin_count >= 100)
             {
-                PlaySoundMem(se_goal_handle, DX_PLAYTYPE_BACK);
+                coin_count -= 100;
+                stock++;
+                if (se_1up_handle != -1)
+                {
+                    PlaySoundMem(se_1up_handle, DX_PLAYTYPE_BACK);
+                }
             }
-            is_goal_se_played = true;
-        }
 
-        // クリアファンファーレが鳴り終わるまで少し待ってから ResultScene へ遷移
-        // （InGameScene.h に float goal_clear_timer = 0.0f; を追加）
-        goal_clear_timer += delta_second;
-        if (goal_clear_timer >= 5.0f)
-        {
-            //return eSceneType::eResult;
+            // コイン獲得SEを再生
+            if (coin_se_handle != -1)
+            {
+                PlaySoundMem(coin_se_handle, DX_PLAYTYPE_BACK);
+            }
         }
     }
-
 
     // イベントがなければ現在のシーン（インゲーム）を維持
     return GetNowSceneType();
@@ -495,6 +495,7 @@ void InGameScene::Draw() const
             }
         }
     }
+    // アイテム・飛び出しコインの描画（ステージより奥に描画する）
     for (Actor* actor : owned_actors)
     {
         if (!actor) continue;
@@ -502,9 +503,26 @@ void InGameScene::Draw() const
         if (tag == eActorTag::eItem_Mushroom ||
             tag == eActorTag::eItem_FireFlower ||
             tag == eActorTag::eItem_SuperStar ||
-            tag == eActorTag::eItem_OneUpMushroom)
+            tag == eActorTag::eItem_OneUpMushroom ||
+            dynamic_cast<Coin*>(actor) != nullptr)
         {
             actor->Draw(camera_x);
+        }
+    }
+
+    // お城から出るクリア旗の描画（ステージ描画より先に書くことでお城の屋根の裏から出てくる）
+    if (is_fort_flag_active)
+    {
+        int draw_flag = (fort_flag_handle != -1) ? fort_flag_handle : flag;
+        if (draw_flag != -1)
+        {
+            int half_chip = static_cast<int>(draw_chip_size * 0.5f);
+            int fx1 = static_cast<int>(fort_flag_pos.x - camera_x) - half_chip;
+            int fy1 = static_cast<int>(fort_flag_pos.y);
+            int fx2 = fx1 + static_cast<int>(draw_chip_size);
+            int fy2 = fy1 + static_cast<int>(draw_chip_size);
+
+            DrawExtendGraph(fx1, fy1, fx2, fy2, draw_flag, TRUE);
         }
     }
 
@@ -681,7 +699,8 @@ void InGameScene::Draw() const
         if (tag == eActorTag::eItem_Mushroom ||
             tag == eActorTag::eItem_FireFlower ||
             tag == eActorTag::eItem_SuperStar ||
-            tag == eActorTag::eItem_OneUpMushroom)
+            tag == eActorTag::eItem_OneUpMushroom ||
+            dynamic_cast<Coin*>(actor) != nullptr)
         {
             continue; // すでにステージより奥に描画済みなのでスキップ
         }
@@ -1209,8 +1228,8 @@ void InGameScene::PlayUpdate(float delta_second)
 
             if (tag == eActorTag::eEnemy)
             {
-                // 穴の下へ落ちたら削除
-                if (actor->GetLocation().y > 768.0f + 100.0f)
+                // 穴の下へ落ちたら、またはファイヤーボール等で死亡（eDead）したら削除
+                if (actor->GetLocation().y > 768.0f + 100.0f || actor->GetActorState() == eActorState::eDead)
                 {
                     should_delete = true;
                 }
@@ -1250,6 +1269,7 @@ void InGameScene::PlayUpdate(float delta_second)
         }
     }
 
+<<<<<<< HEAD
     //ブロック破片の移動・回転
     for (auto it = block_pieces.begin();it != block_pieces.end();)
     {
@@ -1268,93 +1288,202 @@ void InGameScene::PlayUpdate(float delta_second)
             ++it;
         }
     }
+=======
+    // --------------------------------
+// ゴール演出＆お城の旗の更新
+// --------------------------------
+    if (player != nullptr)
+    {
+        // 1. ポールに掴まった瞬間のSE再生とスコア加算
+        if (player->ConsumePoleTouch())
+        {
+            score += 400;
+            if (bgm_handle != -1) { StopSoundMem(bgm_handle); }
+            if (se_star_handle != -1) { StopSoundMem(se_star_handle); }
+
+            if (se_poletouch_handle != -1)
+            {
+                PlaySoundMem(se_poletouch_handle, DX_PLAYTYPE_BACK);
+            }
+        }
+
+        // 2. ポールを降りてお城へ歩き始めた瞬間にクリアファンファーレ再生
+        if (player->ConsumeGoalWalk())
+        {
+            if (se_poletouch_handle != -1) { StopSoundMem(se_poletouch_handle); }
+
+            if (!is_goal_se_played)
+            {
+                if (se_goal_handle != -1)
+                {
+                    PlaySoundMem(se_goal_handle, DX_PLAYTYPE_BACK);
+                }
+                is_goal_se_played = true;
+                goal_clear_timer = 0.0f;
+                time_bonus_timer = 0.0f;
+            }
+        }
+
+        // 3. ファンファーレが鳴り始めると同時にタイムボーナス（残り時間カウントダウン）を開始！
+        if (is_goal_se_played)
+        {
+            goal_clear_timer += delta_second;
+
+            if (static_cast<int>(time_limit) > 0)
+            {
+                time_bonus_timer += delta_second;
+
+                // 0.015秒ごとに1ずつ減らす（残り時間に応じてスピードを変えたい場合はここを調整）
+                const float count_interval = 0.015f;
+                while (time_bonus_timer >= count_interval && static_cast<int>(time_limit) > 0)
+                {
+                    time_bonus_timer -= count_interval;
+                    time_limit -= 1.0f;
+                    if (time_limit <= 0.0f)
+                    {
+                        time_limit = 0.0f;
+                    }
+                    score += 50; // 1秒（1カウント）につきスコアを50加算
+                }
+            }
+            else
+            {
+                // 小数点以下の端数も綺麗に0にする
+                time_limit = 0.0f;
+            }
+        }
+
+        // 4. マリオがお城に入った（Goal_Clear）後の演出
+        if (player->IsGoalClear())
+        {
+            // 「ファンファーレ再生終了」かつ「残り時間が0になった」のすべてを満たしたか判定
+            bool is_se_finished = (goal_clear_timer >= 1.0f) &&
+                (se_goal_handle == -1 || CheckSoundMem(se_goal_handle) == 0);
+            bool is_time_bonus_finished = (static_cast<int>(time_limit) <= 0);
+
+            // すべて完了後にお城の旗を出す
+            if (is_time_bonus_finished && is_se_finished)
+            {
+                // 最初に1回だけお城（eFort）の位置を探して旗の初期座標をセット
+                if (!is_fort_flag_active)
+                {
+                    is_fort_flag_active = true;
+                    const float draw_chip_size = 768.0f / 14.0f;
+                    const float fort_scale = StageData::FORT_CHIP_SIZE / StageData::CHIP_SIZE; // 5.0f
+                    const auto& map = StageData::Get()->GetAll();
+
+                    for (int gy = 0; gy < static_cast<int>(map.size()); gy++)
+                    {
+                        for (int gx = 0; gx < static_cast<int>(map[gy].size()); gx++)
+                        {
+                            if (map[gy][gx] == ePanelID::eFort)
+                            {
+                                // お城（5×5マス）の横方向ど真ん中のX座標
+                                fort_flag_pos.x = (gx + fort_scale * 0.5f) * draw_chip_size;
+                                // 最初は屋根の中に隠しておく（少し下の位置）
+                                fort_flag_pos.y = (gy + 0.5f) * draw_chip_size;
+                                // 屋根のてっぺん（gy）より1マス上に出た高さをゴールにする
+                                fort_flag_goal_y = (gy - 1.0f) * draw_chip_size;
+                                break;
+                            }
+                        }
+                        if (fort_flag_goal_y != 0.0f) break;
+                    }
+                    goal_clear_timer = 100.0f; // 旗上昇後の余韻計測用にリセット
+                }
+
+                // お城の旗を目標の高さまで少しずつ上へせり上げる
+                if (fort_flag_pos.y > fort_flag_goal_y)
+                {
+                    fort_flag_pos.y -= 60.0f * delta_second; // 上昇スピード（px/秒）
+                    if (fort_flag_pos.y < fort_flag_goal_y)
+                    {
+                        fort_flag_pos.y = fort_flag_goal_y;
+                    }
+                }
+                else
+                {
+                    // 5. 旗が完全に上がりきってから0.8秒の余韻をおいてタイトルへ遷移
+                    goal_clear_timer += delta_second;
+                    if (goal_clear_timer >= 100.8f)
+                    {
+                        ChangeGameState(eGameState::eTitle);
+                    }
+                }
+            }
+        }
+    }
+
+    
+>>>>>>> 6624bd2fc6b33d9da312f187730a3aac7b73f893
 }
 
 void InGameScene::CheckCollision()
 {
     const float draw_chip_size = 768.0f / 14.0f;
-
     // ==========================================
     // 1. マリオと敵の当たり判定（踏みつけ・ダメージ）
     // ==========================================
-    // プレイヤーが存在する場合のみ、敵との当たり判定を行う
     if (player != nullptr)
     {
-        // プレイヤーの現在の当たり判定（上下左右の端の座標）を取得
         float p_left, p_top, p_right, p_bottom;
         player->GetCollisionRect(p_left, p_top, p_right, p_bottom);
 
-        // 1フレーム前のマリオの足元Y座標（上から降ってきて踏んだかの判定に使用）
         float prev_bottom = player->GetPreviousLocation().y + (p_bottom - p_top) * 0.5f;
-        // プレイヤーの縦方向の移動速度（プラスなら落下中、マイナスなら上昇中）
         float vy = player->GetVelocity().y;
 
-        // ステージ上の全アクターを順番にチェック
         for (Actor* actor : owned_actors)
         {
-            // アクターが存在しない、または「敵」タグ以外はスキップ
-            if (!actor || actor->GetActorTag() != eActorTag::eEnemy) continue;
+            if (!actor || actor->GetActorState() == eActorState::eDead || actor->GetActorTag() != eActorTag::eEnemy) continue;
 
-            // 敵の種類を判別するためにダウンキャスト
             Kuribo* kuribo = dynamic_cast<Kuribo*>(actor);
             Nokonoko* nokonoko = dynamic_cast<Nokonoko*>(actor);
 
-            // すでに潰れている、または吹っ飛び中のクリボーは当たり判定をスキップ
             if (kuribo != nullptr && (kuribo->IsCrushed() || kuribo->IsBlownAway())) continue;
 
-            // 敵の当たり判定の半分の幅・高さを計算（見た目より少し内側にし、理不尽な接触を防ぐ）
             float half_w = draw_chip_size * 0.42f;
-            // 歩行中のノコノコは縦に長いため高さを大きめに設定し、甲羅状態やクリボーは標準の高さにする
             float half_h = (nokonoko != nullptr && nokonoko->GetState() == eNokonokoState::eWalk)
                 ? draw_chip_size * 0.6f
                 : draw_chip_size * 0.45f;
 
-            // 敵の中心座標から、当たり判定の四隅（上下左右）の座標を算出
             Vector2 e_pos = actor->GetLocation();
             float e_left = e_pos.x - half_w;
             float e_right = e_pos.x + half_w;
             float e_top = e_pos.y - half_h;
             float e_bottom = e_pos.y + half_h;
 
-            // プレイヤーと敵の矩形同士が重なっているかチェック（AABB判定）
             if (p_right > e_left && p_left < e_right && p_bottom > e_top && p_top < e_bottom)
             {
-                // 「落下中（vy > 0）」かつ「1フレーム前の足元が敵の中心より上」なら踏みつけとみなす
                 bool is_stomp = (vy > 0.0f) && (prev_bottom <= e_pos.y);
 
                 if (is_stomp)
                 {
                     score += 100;
-                    // --- 踏みつけ成功時の処理 ---
                     if (kuribo != nullptr)
                     {
-                        kuribo->Crush(); // クリボーを潰す
+                        kuribo->Crush();
                     }
                     else if (nokonoko != nullptr)
                     {
-                        nokonoko->OnStomped(player->GetLocation().x); // ノコノコを踏んだ時の状態変化（甲羅化など）
-
+                        nokonoko->OnStomped(player->GetLocation().x);
                     }
-                    player->OnStompEnemy(); // プレイヤーを少し跳ねさせる
+                    player->OnStompEnemy();
                 }
                 else
                 {
-                    // --- 横または下から当たった時の処理 ---
-                    // 静止中のノコノコ甲羅であれば、ダメージではなく蹴り飛ばす
                     if (nokonoko != nullptr && nokonoko->GetState() == eNokonokoState::eShellStop)
                     {
                         nokonoko->OnStomped(player->GetLocation().x);
                     }
                     else
                     {
-                        // それ以外の敵や動いている甲羅に当たったらダメージを受ける
                         player->OnDamage();
-                        //stock -= 1;
                     }
                 }
             }
         }
     }
+
     // ==========================================
     // 2. マリオとアイテムの当たり判定
     // ==========================================
@@ -1369,7 +1498,6 @@ void InGameScene::CheckCollision()
 
             eActorTag tag = actor->GetActorTag();
 
-            // アイテム以外はスキップ
             if (tag != eActorTag::eItem_Mushroom &&
                 tag != eActorTag::eItem_FireFlower &&
                 tag != eActorTag::eItem_SuperStar &&
@@ -1378,7 +1506,6 @@ void InGameScene::CheckCollision()
                 continue;
             }
 
-            // アイテムの位置と半径を取得
             Vector2 item_pos = actor->GetLocation();
             float item_radius = actor->GetRadius();
 
@@ -1387,12 +1514,9 @@ void InGameScene::CheckCollision()
             float i_top = item_pos.y - item_radius;
             float i_bottom = item_pos.y + item_radius;
 
-            // マリオとアイテムの矩形が重なっているか判定
             if (p_right > i_left && p_left < i_right && p_bottom > i_top && p_top < i_bottom)
             {
-                // マリオにアイテム取得を通知
                 player->OnHitCollisionEnter(actor);
-
                 actor->OnHitCollisionEnter(player);
             }
         }
@@ -1406,7 +1530,7 @@ void InGameScene::CheckCollision()
     for (size_t i = 0; i < owned_actors.size(); ++i)
     {
         Actor* a = owned_actors[i];
-        if (!a || a->GetActorTag() != eActorTag::eEnemy) continue;
+        if (!a || a->GetActorState() == eActorState::eDead || a->GetActorTag() != eActorTag::eEnemy) continue;
 
         Kuribo* ka = dynamic_cast<Kuribo*>(a);
         if (ka != nullptr && (ka->IsCrushed() || ka->IsBlownAway())) continue;
@@ -1414,7 +1538,7 @@ void InGameScene::CheckCollision()
         for (size_t j = i + 1; j < owned_actors.size(); ++j)
         {
             Actor* b = owned_actors[j];
-            if (!b || b->GetActorTag() != eActorTag::eEnemy) continue;
+            if (!b || b->GetActorState() == eActorState::eDead || b->GetActorTag() != eActorTag::eEnemy) continue;
 
             Kuribo* kb = dynamic_cast<Kuribo*>(b);
             if (kb != nullptr && (kb->IsCrushed() || kb->IsBlownAway())) continue;
@@ -1432,7 +1556,6 @@ void InGameScene::CheckCollision()
                 bool a_spin = (na != nullptr && na->GetState() == eNokonokoState::eShellSpin);
                 bool b_spin = (nb != nullptr && nb->GetState() == eNokonokoState::eShellSpin);
 
-                // 高速滑走中の甲羅が他の敵に当たったら吹っ飛ばす
                 if (a_spin && !b_spin)
                 {
                     if (kb != nullptr) kb->BlowAway(dx >= 0.0f ? 1.0f : -1.0f);
@@ -1444,7 +1567,6 @@ void InGameScene::CheckCollision()
                     continue;
                 }
 
-                // それ以外はこれまで通りお互いに押し戻して反転
                 float overlap = (hit_dist - std::abs(dx)) * 0.5f;
                 if (dx >= 0.0f)
                 {
@@ -1477,7 +1599,7 @@ void InGameScene::CheckCollision()
 
         for (Actor* enemy_actor : owned_actors)
         {
-            if (!enemy_actor || enemy_actor->GetActorTag() != eActorTag::eEnemy) continue;
+            if (!enemy_actor || enemy_actor->GetActorState() == eActorState::eDead || enemy_actor->GetActorTag() != eActorTag::eEnemy) continue;
 
             Kuribo* k = dynamic_cast<Kuribo*>(enemy_actor);
             Nokonoko* n = dynamic_cast<Nokonoko*>(enemy_actor);
@@ -1493,22 +1615,21 @@ void InGameScene::CheckCollision()
                 fb->OnHitCollisionEnter(enemy_actor);
                 score += 100;
 
-                // 敵を吹っ飛ばして倒す
+                // 敵を一撃で倒す
                 if (k != nullptr)
                 {
                     k->BlowAway(f_pos.x <= e_pos.x ? 1.0f : -1.0f);
                 }
                 else if (n != nullptr)
                 {
-                    // ノコノコも倒す（BlowAwayがあればそれを呼ぶ、なければ死亡状態にする）
-                    n->OnStomped(f_pos.x);
+                    // ★修正：OnStomped ではなく OnHitCollisionEnter を呼んで eDead にする
+                    enemy_actor->OnHitCollisionEnter(fb);
                 }
                 break;
             }
         }
     }
 }
-
 void InGameScene::ChangeStage()
 {
     if (is_underground == false)
